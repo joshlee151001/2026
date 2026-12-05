@@ -48,6 +48,21 @@
         return o;
       },
     },
+    {
+      // 상점에서 제일 비싼 비행기
+      id: 'phoenix', name: '피닉스', desc: '빠름 · 센 총 + 넓게',
+      speed: 4.9, rate: 5, color: '#ff7043',
+      charge: { name: '블레이즈 볼', kind: 'fireball', desc: '따라가는 불덩이 8개' },
+      bomb: { name: '피닉스 다이브', kind: 'phoenix', desc: '불새가 화면을 휩쓸기' },
+      shots(lv) {
+        const o = [];
+        const n = lv >= 3 ? 3 : 2;
+        for (let i = 0; i < n; i++) o.push(s((i - (n - 1) / 2) * 8, 0, 0, 3, 6, 18));
+        if (lv >= 2) o.push(s(-12, 6, -12, 2, 4, 12), s(12, 6, 12, 2, 4, 12));
+        if (lv >= 4) o.push(s(-16, 10, -26, 2, 4, 12), s(16, 10, 26, 2, 4, 12));
+        return o;
+      },
+    },
   ];
 
   // 둘이 거의 동시에 폭탄 → 합체 폭탄 (최강)

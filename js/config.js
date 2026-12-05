@@ -43,5 +43,17 @@ G.CFG = {
   RANK_KEY: 'game2026-rank',  // 랭킹 저장 이름 (이 브라우저에만 저장)
   RANK_SIZE: 10,
 
+  // ----- 코인 · 상점 · 강화 (팀 공용 지갑, 이 브라우저에만 저장) -----
+  SAVE_KEY: 'game2026-save',
+  COIN_SCORE_DIV: 100,    // 게임 끝나면 점수 ÷ 100 만큼 코인
+  COIN_MEDAL: 1,          // 메달 1개당 코인
+  COIN_BOSS: 100,         // 보스 1마리당 코인
+  PLANE_PRICE: { sparrow: 0, hawk: 1500, bulldog: 2500, phoenix: 8000 },
+  UPGRADE_MAX: 5,                             // 강화 최대 레벨
+  UPGRADE_COST: [300, 600, 1000, 1500, 2200], // 레벨 1, 2, 3, 4, 5 가격
+  UP_ATK: 0.10,           // 공격력 강화 1레벨 = 데미지 +10%
+  UP_SPD: 0.05,           // 속도 강화 1레벨 = +5%
+  UP_CHG: 0.10,           // 차지 속도 강화 1레벨 = 차지 시간 -10%
+
   DEBUG_GOD: false,       // 테스트용: true 면 안 죽음
 };

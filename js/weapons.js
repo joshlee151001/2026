@@ -8,23 +8,35 @@ G.CHARGE = {
       const a = G.U.deg(-63 + i * 9), spd = 11;
       game.pBullets.push({
         x: p.x, y: p.y - 14, vx: Math.sin(a) * spd, vy: -Math.cos(a) * spd,
-        a, dmg: 9, w: 10, h: 20, r: 9, owner: p.n, color: '#e1f5fe', big: true,
+        a, dmg: 9 * p.dmgMul, w: 10, h: 20, r: 9, owner: p.n, color: '#e1f5fe', big: true,
       });
     }
     G.sfx.play('spread');
   },
   // 호크: 앞으로 굵은 레이저 (0.8초, 관통)
   laser(game, p) {
-    game.beams.push({ owner: p, t: 0, life: 50, w: 30 });
+    game.beams.push({ owner: p, t: 0, life: 50, w: 30, dmg: 2.5 * p.dmgMul });
     G.sfx.play('laser');
   },
   // 불독: 큰 미사일, 닿으면 넓게 폭발
   bigmissile(game, p) {
     game.pBullets.push({
       x: p.x, y: p.y - 20, vx: 0, vy: -3, a: 0, dmg: 0, w: 14, h: 30, r: 14,
-      owner: p.n, color: '#ffb74d', kind: 'bigmissile',
+      owner: p.n, color: '#ffb74d', kind: 'bigmissile', blastDmg: 80 * p.dmgMul,
     });
     G.sfx.play('bigshot');
+  },
+  // 피닉스: 적을 따라가는 불덩이 8개
+  fireball(game, p) {
+    for (let i = 0; i < 8; i++) {
+      const a = G.U.deg(-70 + i * 20);
+      game.pBullets.push({
+        x: p.x, y: p.y - 10, vx: Math.sin(a) * 6, vy: -Math.cos(a) * 6,
+        a, dmg: 12 * p.dmgMul, w: 10, h: 10, r: 9, owner: p.n, color: '#ff7043',
+        kind: 'homing', fire: true, life: 160, target: null,
+      });
+    }
+    G.sfx.play('spread');
   },
 };
 
@@ -39,7 +51,7 @@ G.launchHoming = (game, p) => {
     const a = G.U.deg(side * 35);
     game.pBullets.push({
       x: p.x + side * 14, y: p.y, vx: Math.sin(a) * 6, vy: -Math.cos(a) * 6,
-      a, dmg: 3, w: 4, h: 10, r: 5, owner: p.n, color: '#ffee58',
+      a, dmg: 3 * p.dmgMul, w: 4, h: 10, r: 5, owner: p.n, color: '#ffee58',
       kind: 'homing', life: 110, target: null,
     });
   }
@@ -100,10 +112,10 @@ G.updateBeams = (game) => {
     bm.x = p.x; bm.y = p.y - 20;
     const half = bm.w / 2;
     for (const e of game.enemies) {
-      if (!e.dead && e.y > 0 && e.y < bm.y && Math.abs(e.x - bm.x) < half + e.r) G.damageEnemy(game, e, 2.5);
+      if (!e.dead && e.y > 0 && e.y < bm.y && Math.abs(e.x - bm.x) < half + e.r) G.damageEnemy(game, e, bm.dmg);
     }
     const b = game.boss;
-    if (b && b.y < bm.y && Math.abs(b.x - bm.x) < half + b.rx * 0.8) b.damage(game, 2.5);
+    if (b && b.y < bm.y && Math.abs(b.x - bm.x) < half + b.rx * 0.8) b.damage(game, bm.dmg);
   }
   game.beams = game.beams.filter((bm) => !bm.gone);
 };

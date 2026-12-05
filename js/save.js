@@ -1,0 +1,59 @@
+// ===== 저장 (코인 · 산 비행기 · 강화) =====
+// 팀 공용 지갑 하나. 이 컴퓨터 · 이 브라우저에만 저장 (localStorage). 서버 필요 없음.
+// 저장 모양: { coins, owned: { sparrow: true, ... }, up: { sparrow: { atk: 2, spd: 0, chg: 1 } } }
+G.UPGRADES = [
+  { id: 'atk', name: '공격력', desc: '총알 · 차지샷 데미지 +10%' },
+  { id: 'spd', name: '속도', desc: '움직이는 속도 +5%' },
+  { id: 'chg', name: '차지 속도', desc: '차지 모이는 시간 -10%' },
+];
+
+G.save = (function () {
+  const fresh = () => ({ coins: 0, owned: { sparrow: true }, up: {} });
+  let data = load();
+
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(G.CFG.SAVE_KEY) || 'null');
+      if (d && typeof d.coins === 'number') {
+        const f = fresh();
+        return { coins: d.coins, owned: Object.assign(f.owned, d.owned), up: d.up || {} };
+      }
+    } catch (e) { /* 망가진 저장은 새로 시작 */ }
+    return fresh();
+  }
+  function write() {
+    try { localStorage.setItem(G.CFG.SAVE_KEY, JSON.stringify(data)); } catch (e) { /* 저장 안 돼도 게임은 계속 */ }
+  }
+
+  const S = {
+    get coins() { return data.coins; },
+    addCoins(n) { data.coins = Math.max(0, data.coins + Math.floor(n)); write(); },
+    owns: (id) => !!data.owned[id],
+    price: (id) => G.CFG.PLANE_PRICE[id] || 0,
+    buyPlane(id) {
+      const p = S.price(id);
+      if (data.owned[id] || data.coins < p) return false;
+      data.coins -= p;
+      data.owned[id] = true;
+      write();
+      return true;
+    },
+    level: (id, stat) => (data.up[id] && data.up[id][stat]) || 0,
+    // 다음 레벨 가격 (최대면 null)
+    upCost(id, stat) {
+      const l = S.level(id, stat);
+      return l >= G.CFG.UPGRADE_MAX ? null : G.CFG.UPGRADE_COST[l];
+    },
+    buyUp(id, stat) {
+      const c = S.upCost(id, stat);
+      if (c === null || data.coins < c || !data.owned[id]) return false;
+      data.coins -= c;
+      (data.up[id] = data.up[id] || {})[stat] = S.level(id, stat) + 1;
+      write();
+      return true;
+    },
+    ownedIndexes: () => G.PLANES.map((p, i) => (data.owned[p.id] ? i : -1)).filter((i) => i >= 0),
+    reload() { data = load(); },
+  };
+  return S;
+})();

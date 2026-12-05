@@ -39,7 +39,7 @@ G.updateBullets = (game) => {
     if (b.kind === 'homing') G.steerHoming(game, b);
     else if (b.kind === 'bigmissile') {
       b.vy = Math.max(b.vy - 0.25, -12);                // 점점 빨라짐
-      if (b.y < 70 && !b.gone) { b.gone = true; G.blast(game, b.x, b.y, 110, 80); }
+      if (b.y < 70 && !b.gone) { b.gone = true; G.blast(game, b.x, b.y, 110, b.blastDmg); }
     }
     b.x += b.vx; b.y += b.vy;
   }

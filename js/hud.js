@@ -98,12 +98,10 @@ G.hud = {};
     ctx.fillRect(12, y0, W - 24, 140);
     ctx.strokeStyle = c.color; ctx.lineWidth = 2;
     ctx.strokeRect(12, y0, W - 24, 140);
-    // 얼굴 칸 (픽셀 아트 작업 때 진짜 얼굴로 바꿀 자리)
-    ctx.fillStyle = c.color;
-    ctx.fillRect(24, y0 + 14, 64, 64);
-    ctx.fillStyle = '#000';
-    ctx.font = font(30); ctx.textAlign = 'center';
-    ctx.fillText(c.name[0] === '?' ? '?' : c.name[0], 56, y0 + 58);
+    // 얼굴 (픽셀 아트 16x16 → 4배)
+    ctx.fillStyle = '#141423'; ctx.fillRect(22, y0 + 12, 68, 68);
+    ctx.fillStyle = c.color; ctx.fillRect(24, y0 + 14, 64, 64);
+    G.draw.spr(ctx, G.SPR.get('faces')[who], 56, y0 + 46, 4);
     text(ctx, c.tag, 56, y0 + 98, 10, '#aaa');
     text(ctx, c.name, 102, y0 + 32, 16, c.color, 'left');
     ctx.fillStyle = '#fff';
@@ -119,8 +117,10 @@ G.hud = {};
     const { W } = G.CFG;
     text(ctx, '2026', W / 2, 170, 90, '#ffd54f');
     text(ctx, '2인 협동 비행 슈팅', W / 2, 215, 20, '#fff');
-    if (blink(frame)) text(ctx, '참가하려면 총 버튼!', W / 2, 290, 22, '#fff');
+    if (blink(frame)) text(ctx, '총 버튼 = 시작!', W / 2, 290, 22, '#fff');
     text(ctx, '1P : J        2P : 숫자패드 1  ( 또는 . )', W / 2, 322, 15, '#ccc');
+    G.draw.plane(ctx, 120 + Math.sin(frame * 0.03) * 10, 250, G.PLANES[0], 0, 1.2);
+    G.draw.plane(ctx, 360 + Math.sin(frame * 0.03 + 2) * 10, 250, G.PLANES[2], 0, 1.2);
 
     if (page === 0) {
       let y = 390;
@@ -166,7 +166,7 @@ G.hud = {};
         continue;
       }
       const pl = G.PLANES[s.plane];
-      G.draw.plane(ctx, cx, 230, pl.color, 0, 2.2);
+      G.draw.plane(ctx, cx, 230, pl, 0, 2.2);
       text(ctx, '◀  ' + pl.name + '  ▶', cx, 310, 22, pl.color);
       text(ctx, pl.desc, cx, 336, 13, '#ddd');
       text(ctx, '속도 ' + '★'.repeat(Math.max(1, Math.round((pl.speed - 3.3) * 1.4))), cx, 360, 13, '#ccc');
@@ -182,7 +182,8 @@ G.hud = {};
       }
     }
     if (sel.countdown > 0) text(ctx, Math.ceil(sel.countdown / 60) + '초 뒤 시작!', W / 2, 640, 22, '#ffd54f');
-    text(ctx, 'Esc = 처음으로', W / 2, 695, 12, '#777');
+    text(ctx, '내 비행기만 고를 수 있어요 (상점에서 사기)', W / 2, 672, 12, '#888');
+    text(ctx, 'Esc = 홈으로', W / 2, 695, 12, '#777');
   };
 
   H.pause = (ctx) => {
@@ -190,6 +191,7 @@ G.hud = {};
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, HH);
     text(ctx, '일시정지', W / 2, HH / 2, 40);
     text(ctx, 'P 를 누르면 계속', W / 2, HH / 2 + 40, 16, '#ccc');
+    text(ctx, 'Esc = 그만하고 홈으로 (코인은 받아요)', W / 2, HH / 2 + 70, 13, '#999');
   };
 
   H.over = (ctx, game, frame, cleared) => {
@@ -203,7 +205,11 @@ G.hud = {};
     }
     text(ctx, 'SCORE ' + pad(game.score), W / 2, HH / 2, 22);
     if (game.newHi) text(ctx, '최고 점수!', W / 2, HH / 2 + 34, 20, '#ffd54f');
-    if (game.endT > 90 && blink(frame)) text(ctx, '총 버튼 = 다음', W / 2, HH / 2 + 90, 16, '#ccc');
+    const cy = HH / 2 + 74;
+    G.draw.spr(ctx, G.SPR.get('coin'), W / 2 - 86, cy - 6, 3);
+    text(ctx, '코인 +' + (game.coinsEarned || 0).toLocaleString(), W / 2 - 66, cy, 20, '#ffca28', 'left');
+    text(ctx, `(점수 ${Math.floor(game.score / G.CFG.COIN_SCORE_DIV)} + 메달 ${game.medals || 0} + 보스 ${(game.bosses || 0) * G.CFG.COIN_BOSS})`, W / 2, cy + 24, 11, '#aaa');
+    if (game.endT > 90 && blink(frame)) text(ctx, '총 버튼 = 다음', W / 2, HH / 2 + 140, 16, '#ccc');
   };
 
   // ----- 랭킹 이름 넣기 -----

@@ -4,6 +4,11 @@ G.Player = class {
     const C = G.CFG;
     this.n = n;                       // 1 또는 2
     this.plane = G.PLANES[planeIdx];
+    // 상점 강화 적용
+    const id = this.plane.id, lv = (st) => G.save.level(id, st);
+    this.dmgMul = 1 + C.UP_ATK * lv('atk');
+    this.speed = this.plane.speed * (1 + C.UP_SPD * lv('spd'));
+    this.chargeTime = Math.round(C.CHARGE_TIME * (1 - C.UP_CHG * lv('chg')));
     this.lives = C.LIVES;
     this.bombs = C.BOMB_START;
     this.power = 1;
@@ -36,7 +41,7 @@ G.Player = class {
       if (--this.respawn <= 0) this.spawn();
       return;
     }
-    const C = G.CFG, I = G.input, sp = this.plane.speed;
+    const C = G.CFG, I = G.input, sp = this.speed;
     let dx = 0, dy = 0;
     if (I.p(this.n, 'left')) dx--;
     if (I.p(this.n, 'right')) dx++;
@@ -56,7 +61,7 @@ G.Player = class {
     //  - 총을 안 쏘고 있으면 차지가 모임 (1.5초)
     //  - 가득 찼을 때 총을 누르면 → 차지샷
     //  - 꾹 누르고 있으면 → 보통 총 (차지는 0으로)
-    if (I.pp(this.n, 'fire') && this.charge >= C.CHARGE_TIME) {
+    if (I.pp(this.n, 'fire') && this.charge >= this.chargeTime) {
       G.chargeAttack(game, this);
       this.charge = 0;
       this.cool = 15;
@@ -67,8 +72,8 @@ G.Player = class {
         G.launchHoming(game, this);
         this.subCool = C.HOMING_RATE[this.power] || 24;
       }
-    } else if (this.charge < C.CHARGE_TIME) {
-      if (++this.charge === C.CHARGE_TIME) G.sfx.play('charge');
+    } else if (this.charge < this.chargeTime) {
+      if (++this.charge === this.chargeTime) G.sfx.play('charge');
     }
 
     if (I.pp(this.n, 'bomb')) this.useBomb(game);
@@ -82,7 +87,7 @@ G.Player = class {
       game.pBullets.push({
         x: this.x + s.x, y: this.y - 14 + s.y,
         vx: Math.sin(a) * spd, vy: -Math.cos(a) * spd,
-        a, dmg: s.dmg, w: s.w, h: s.h, r: Math.max(4, s.w / 2 + 2),
+        a, dmg: s.dmg * this.dmgMul, w: s.w, h: s.h, r: Math.max(4, s.w / 2 + 2),
         owner: this.n, color: this.plane.color,
       });
     }
@@ -201,6 +206,10 @@ G.updateBomb = (game) => {
     G.fx.explode(game, R(0, W), b.y + R(-20, 20), 'small', '#e1f5fe');
   }
   if (b.kind === 'mega' && k % 20 === 0) game.parts.push({ kind: 'ring', x: b.x, y: b.y, r: 20, R: 600, life: 40, max: 40, color: '#ffcc80' });
+  if (b.kind === 'phoenix' && k % 3 === 0) {                     // 불새가 아래에서 위로 휩쓸며 지나감
+    const by = H - k * 7;
+    G.fx.explode(game, R(20, W - 20), by + R(-30, 30), 'small');
+  }
   if (b.kind === 'combo' && k % 4 === 0) {
     G.fx.explode(game, R(20, W - 20), R(20, H - 100), 'mid', `hsl(${(k * 12) % 360},100%,70%)`);
     if (k % 30 === 0) G.fx.flash(game, 0.5);

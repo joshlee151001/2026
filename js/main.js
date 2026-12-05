@@ -1,5 +1,5 @@
 // ===== 게임 진행 (화면 바꾸기, 매 프레임 업데이트, 충돌) =====
-// 화면(scene): title → select → play → over(게임 오버) / ending(모두 클리어) → name(랭킹 이름) → title
+// 화면(scene): title → home(격납고) → select → play → over / ending → name(랭킹 이름) → home
 // 게임 안 단계(game.phase): story → stage → warning → boss → clear → story → (다음 스테이지)
 (function () {
   const C = G.CFG;
@@ -41,6 +41,7 @@
       boss: null, bomb: { time: 0, max: 1 },
       score: 0, extIdx: 0, stage: 0, st: 0, pt: 0, evIdx: 0, events: [], phase: 'stage',
       dialog: null, scroll: 0, shake: 0, flashA: 0, banner: null, endT: 0, newHi: false,
+      medals: 0, bosses: 0, coinsEarned: 0,
     };
     startStage(0);
     scene = 'play';
@@ -51,6 +52,7 @@
     const S = G.STAGES[i];
     game.stage = i;
     game.boss = null;
+    game.toSea = false; game.seaT = 0;
     game.events = S.events();
     const begin = () => {
       game.phase = 'stage';
@@ -96,6 +98,7 @@
   function updatePlay() {
     const g = game;
     g.st++; g.pt++; g.scroll++;
+    if (g.toSea) g.seaT++;
     G.frameCount++;
     if (g.banner && g.banner.t > 0) g.banner.t--;
     const S = G.STAGES[g.stage];
@@ -108,6 +111,7 @@
       const lastT = g.events.length ? g.events[g.events.length - 1].t : 0;
       if (g.evIdx >= g.events.length && (g.enemies.length === 0 || g.st > lastT + 600)) {
         g.phase = 'warning'; g.pt = 0;
+        g.toSea = true; g.seaT = 0;                     // 보스 앞: 배경이 바다로 바뀜 (항구 → 바다)
         banner('WARNING', S.boss.name + ' 접근 중!', 180);
         G.sfx.play('warning');
       }
@@ -115,6 +119,7 @@
       if (g.pt >= 180) { g.phase = 'boss'; g.pt = 0; g.boss = new G.Boss(S.boss); }
     } else if (g.phase === 'boss') {
       if (g.boss.dead) {
+        g.bosses++;
         g.boss = null; g.phase = 'clear'; g.pt = 0;
         banner('STAGE CLEAR', '', 200);
         G.sfx.play('clear');
@@ -153,14 +158,14 @@
       for (const e of g.enemies) {
         if (!e.dead && e.y > 0 && G.U.hit(b, e)) {
           b.gone = true;
-          if (b.kind === 'bigmissile') G.blast(g, b.x, b.y, 110, 80);
+          if (b.kind === 'bigmissile') G.blast(g, b.x, b.y, 110, b.blastDmg);
           else G.damageEnemy(g, e, b.dmg);
           break;
         }
       }
       if (!b.gone && g.boss && g.boss.touches(b)) {
         b.gone = true;
-        if (b.kind === 'bigmissile') G.blast(g, b.x, b.y, 110, 80);
+        if (b.kind === 'bigmissile') G.blast(g, b.x, b.y, 110, b.blastDmg);
         else g.boss.damage(g, b.dmg);          // 등장 · 변신 중엔 데미지 0 (총알은 막힘)
         if (Math.random() < 0.3) G.fx.spark(g, b.x, b.y);
       }
@@ -186,7 +191,11 @@
   function end(cleared) {
     scene = cleared ? 'ending' : 'over';
     game.endT = 0;
+    game.banner = null; game.dialog = null;          // 남은 글씨 지우기
     game.newHi = game.score > G.hiscore;
+    // 코인 = 점수 ÷ 100 + 메달 수 + 보스 수 × 100 → 팀 지갑에
+    game.coinsEarned = Math.floor(game.score / C.COIN_SCORE_DIV) + game.medals * C.COIN_MEDAL + game.bosses * C.COIN_BOSS;
+    G.save.addCoins(game.coinsEarned);
     G.sfx.play(cleared ? 'clear' : 'over');
   }
 
@@ -206,25 +215,32 @@
         G.rank.add(name, game.score, game.stage + 1);
         G.hiscore = G.rank.hi();
         G.sfx.play('power');
-        toTitle(true);
+        toHome();
       }
     }
   }
 
-  function toTitle(showRank) {
+  function toTitle() {
     scene = 'title';
-    titleT = showRank ? 360 : 0;         // 랭킹 화면부터 보여 주기
+    titleT = 0;
+  }
+
+  function toHome() {
+    scene = 'home';
+    G.home.open();
   }
 
   // ----- 비행기 선택 화면 -----
   function newSelect(firstPlayer) {
-    sel = { 1: { joined: false, plane: 0, ready: false }, 2: { joined: false, plane: 1, ready: false }, countdown: 0 };
+    const own = G.save.ownedIndexes();
+    sel = { 1: { joined: false, plane: own[0], ready: false }, 2: { joined: false, plane: own[1 % own.length], ready: false }, countdown: 0 };
     sel[firstPlayer].joined = true;
     scene = 'select';
   }
 
   function updateSelect() {
-    const I = G.input, N = G.PLANES.length;
+    const I = G.input, own = G.save.ownedIndexes();
+    const turn = (s, d) => { const k = own.indexOf(s.plane); s.plane = own[(k + d + own.length) % own.length]; };
     for (const n of [1, 2]) {
       const s = sel[n];
       if (!s.joined) {
@@ -235,13 +251,13 @@
         if (I.pp(n, 'bomb')) { s.ready = false; sel.countdown = 0; G.sfx.play('pause'); }
         continue;
       }
-      if (I.pp(n, 'left')) { s.plane = (s.plane + N - 1) % N; G.sfx.play('select'); }
-      if (I.pp(n, 'right')) { s.plane = (s.plane + 1) % N; G.sfx.play('select'); }
+      if (I.pp(n, 'left')) { turn(s, -1); G.sfx.play('select'); }
+      if (I.pp(n, 'right')) { turn(s, 1); G.sfx.play('select'); }
       if (I.pp(n, 'fire')) { s.ready = true; G.sfx.play('power'); }
       else if (I.pp(n, 'bomb')) { s.joined = false; G.sfx.play('pause'); }
     }
     const joined = [1, 2].filter((n) => sel[n].joined);
-    if (I.sys('back') || joined.length === 0) { toTitle(false); return; }
+    if (I.sys('back') || joined.length === 0) { toHome(); return; }
     if (joined.every((n) => sel[n].ready)) {
       // 2초 기다림 (그 사이 다른 사람이 참가할 수 있게)
       if (sel.countdown === 0) sel.countdown = 120;
@@ -251,7 +267,7 @@
 
   // ----- 배경 음악 고르기 -----
   function pickMusic() {
-    if (scene === 'title' || scene === 'select' || scene === 'name' || scene === 'ending') return 'title';
+    if (scene === 'title' || scene === 'home' || scene === 'select' || scene === 'name' || scene === 'ending') return 'title';
     if (scene === 'over') return null;
     const ph = game.phase;
     if (ph === 'story') return 'title';
@@ -268,13 +284,17 @@
 
     if (scene === 'title') {
       titleT++;
-      if (I.pp(1, 'fire')) { newSelect(1); G.sfx.play('select'); }
-      else if (I.pp(2, 'fire')) { newSelect(2); G.sfx.play('select'); }
+      if (I.pp(1, 'fire') || I.pp(2, 'fire')) { toHome(); G.sfx.play('select'); }
+    } else if (scene === 'home') {
+      const r = G.home.update(I);
+      if (r && r.go === 'select') newSelect(r.player);
+      else if (r && r.go === 'title') toTitle();
     } else if (scene === 'select') {
       updateSelect();
     } else if (scene === 'play') {
       if (I.sys('pause')) { paused = !paused; G.sfx.play('pause'); }
-      if (!paused) updatePlay();
+      if (paused && I.sys('back')) { paused = false; end(false); }   // 그만하기 (코인은 받음)
+      else if (!paused) updatePlay();
     } else if (scene === 'name') {
       updateName();
     } else {                                  // over / ending
@@ -282,7 +302,7 @@
       G.fx.update(game);
       if (game.endT > 90 && (I.pp(1, 'fire') || I.pp(2, 'fire'))) {
         if (G.rank.qualifies(game.score)) { scene = 'name'; nameEntry = { chars: [0, 0, 0], pos: 0 }; }
-        else toTitle(true);
+        else toHome();
       }
     }
     G.music.play(pickMusic());
@@ -291,6 +311,7 @@
   }
 
   function render() {
+    if (scene === 'home') { G.home.render(ctx, frame); return; }
     if (scene === 'title' || scene === 'select') {
       G.draw.bg(ctx, null, null);
       if (scene === 'title') G.hud.title(ctx, frame, Math.floor(titleT / 360) % 2);

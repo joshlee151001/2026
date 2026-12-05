@@ -1,16 +1,19 @@
 // ===== 효과 (폭발 조각, 점수 글씨, 화면 번쩍 · 흔들림) =====
 // 게임 진행에는 영향 없음. 그래픽 작업 때 모양만 바꾸면 됨.
 G.fx = {
-  explode(game, x, y, size = 'small', color = '#ffcc66') {
+  // color 를 안 주면 불꽃 색 (흰 → 노랑 → 주황 → 빨강) 이 섞임
+  explode(game, x, y, size = 'small', color = null) {
+    const FIRE = ['#ffffff', '#fff176', '#ffb300', '#ff6d00', '#d84315'];
     const n = size === 'big' ? 28 : size === 'mid' ? 16 : 8;
     const spd = size === 'big' ? 6 : size === 'mid' ? 4 : 3;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = G.U.rand(0.5, spd);
       const life = G.U.rand(20, 45);
-      game.parts.push({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, color });
+      game.parts.push({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, color: color || G.U.pick(FIRE), s: size === 'big' ? 6 : 4 });
     }
     const R = size === 'big' ? 70 : size === 'mid' ? 40 : 22;
     game.parts.push({ kind: 'ring', x, y, r: 4, R, life: 20, max: 20, color: '#fff' });
+    game.parts.push({ kind: 'flash', x, y, R: R * 0.6, life: 10, max: 10 });   // 가운데 번쩍
   },
 
   // 총알이 지워질 때 작은 반짝

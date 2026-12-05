@@ -57,6 +57,7 @@ G.collectItem = (game, p, it) => {
     G.sfx.play('item');
   } else {
     G.addScore(game, G.medalShiny(it) ? C.MEDAL_HIGH : C.MEDAL_LOW, it.x, it.y);
+    game.medals = (game.medals || 0) + 1;                // 메달 수 = 코인
     G.sfx.play('item');
   }
 };
