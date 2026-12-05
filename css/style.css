@@ -1,0 +1,19 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 게임 화면은 480x720 으로 그리고, 창 높이에 맞게 키움 (비율 유지) */
+#game {
+  width: min(100vw, calc(100vh * 480 / 720));
+  height: auto;
+  background: #000;
+}
