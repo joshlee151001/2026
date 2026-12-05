@@ -33,6 +33,9 @@ G.SYSKEYS = { pause: ['KeyP'], mute: ['KeyM'], back: ['Escape'] };
     pp: (n, act) => G.input.pressed(G.KEYMAP[n][act]),   // n번 플레이어가 방금 눌렀나
     sys: (act) => G.input.pressed(G.SYSKEYS[act]),
     endFrame: () => hit.clear(),
+    // 마우스 · 터치 버튼이 "키를 누른 것처럼" 만들어 줌 (메뉴용, ui.js)
+    tap: (n, act) => hit.add(G.KEYMAP[n][act][0]),
+    tapSys: (act) => hit.add(G.SYSKEYS[act][0]),
     _down: down, _hit: hit,  // 테스트용
   };
 })();

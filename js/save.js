@@ -5,10 +5,11 @@ G.UPGRADES = [
   { id: 'atk', name: '공격력', desc: '총알 · 차지샷 데미지 +10%' },
   { id: 'spd', name: '속도', desc: '움직이는 속도 +5%' },
   { id: 'chg', name: '차지 속도', desc: '차지 모이는 시간 -10%' },
+  { id: 'hp', name: '체력', desc: '체력 +1칸' },
 ];
 
 G.save = (function () {
-  const fresh = () => ({ coins: 0, owned: { sparrow: true }, up: {} });
+  const fresh = () => ({ coins: 0, owned: Object.fromEntries(G.PLANES.filter((p) => !G.CFG.PLANE_PRICE[p.id]).map((p) => [p.id, true])), up: {} });   // 무료 비행기는 처음부터 가짐
   let data = load();
 
   function load() {

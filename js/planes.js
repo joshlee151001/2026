@@ -1,6 +1,7 @@
 // ===== 비행기 종류 =====
 // 새 비행기를 넣으려면 이 목록에 하나 추가하면 선택 화면에 자동으로 나옴.
 //   speed  : 움직이는 속도
+//   hp     : 체력 칸 수 (맞으면 1칸씩 줄고, 다 줄면 목숨 -1)
 //   rate   : 총 쏘는 간격 (프레임, 작을수록 빠름)
 //   shots(lv) : 무기 단계(1~4)마다 한 번에 나가는 총알 목록
 //      s(옆 위치, 앞뒤 위치, 각도(도), 데미지, 가로, 세로)
@@ -10,56 +11,33 @@
 (function () {
   const s = (x, y, a, dmg, w, h) => ({ x, y, a, dmg, w, h });
 
+  // Josh 가 직접 만든 비행기들 (예전 8대는 지움 — 차지샷 · 폭탄 종류는 weapons.js / draw.js 에 남아 있어서 다시 쓸 수 있음)
+  //   color = 1P 색, color2 = 2P 색 (같은 비행기여도 사람마다 색이 다름)
   G.PLANES = [
     {
-      id: 'sparrow', name: '스패로', desc: '빠름 · 넓게 퍼지는 총',
-      speed: 5.2, rate: 6, color: '#4fc3f7',
-      charge: { name: '스프레드 버스트', kind: 'spread', desc: '큰 총알 15발 부채꼴' },
-      bomb: { name: '스톰 레인', kind: 'storm', desc: '하늘에서 미사일 비' },
+      id: 't1', name: 'T-1', desc: '기본 기체 · 보통 속도 · 앞으로 2줄',
+      speed: 4.6, rate: 6, hp: 3, color: '#b388ff', color2: '#69f0ae',
+      charge: { name: 'T-AI 소총', kind: 'aiRifle', desc: '총알 5발이 랜덤 적을 따라감' },
+      bomb: { name: 'T-AI 드론', kind: 'aiDrones', desc: '드론 떼가 2초 동안 랜덤 적을 처치' },
       shots(lv) {
-        const o = [s(-6, 0, 0, 2, 4, 14), s(6, 0, 0, 2, 4, 14)];
-        if (lv >= 2) o.push(s(-10, 4, -10, 2, 4, 12), s(10, 4, 10, 2, 4, 12));
-        if (lv >= 3) o.push(s(-14, 8, -20, 2, 4, 12), s(14, 8, 20, 2, 4, 12));
-        if (lv >= 4) o.push(s(-16, 10, -32, 2, 4, 12), s(16, 10, 32, 2, 4, 12));
+        const o = [s(-5, 0, 0, 1.8, 4, 14), s(5, 0, 0, 1.8, 4, 14)];
+        if (lv >= 2) o.push(s(-11, 4, 0, 1.8, 4, 12), s(11, 4, 0, 1.8, 4, 12));
+        if (lv >= 3) o.push(s(-15, 8, -8, 1.6, 4, 12), s(15, 8, 8, 1.6, 4, 12));
+        if (lv >= 4) o.push(s(0, -4, 0, 2.4, 5, 16));
         return o;
       },
     },
     {
-      id: 'hawk', name: '호크', desc: '보통 · 앞 + 옆 균형',
-      speed: 4.5, rate: 6, color: '#81c784',
-      charge: { name: '하이퍼 레이저', kind: 'laser', desc: '앞으로 굵은 레이저' },
-      bomb: { name: '썬더 크로스', kind: 'thunder', desc: '번개 십자 빛줄기' },
+      id: 't2', name: 'T-2', desc: '빠름 · 덩어리 레이저',
+      speed: 5.4, rate: 7, hp: 3, color: '#b388ff', color2: '#69f0ae',
+      shotKind: 'chunk',                     // 기본 총 모양 = 덩어리 레이저 (draw.js)
+      charge: { name: 'T-대형 총', kind: 'bigGuns', desc: '대형 총 여러 개가 동시에 발사' },
+      bomb: { name: 'T-대형 자동 총', kind: 'autoGuns', desc: '2초 동안 화면 전체에 총 난사' },
       shots(lv) {
-        const o = [];
-        const n = lv >= 4 ? 4 : lv >= 2 ? 3 : 2;           // 앞으로 나가는 줄 수
-        for (let i = 0; i < n; i++) o.push(s((i - (n - 1) / 2) * 9, 0, 0, 2, 5, 16));
-        if (lv >= 3) o.push(s(-12, 6, -14, 2, 4, 12), s(12, 6, 14, 2, 4, 12));
-        return o;
-      },
-    },
-    {
-      id: 'bulldog', name: '불독', desc: '느림 · 앞으로 모이는 센 총',
-      speed: 3.8, rate: 7, color: '#ffb74d',
-      charge: { name: '기가 미사일', kind: 'bigmissile', desc: '닿으면 크게 폭발' },
-      bomb: { name: '메가 블래스트', kind: 'mega', desc: '거대한 충격파' },
-      shots(lv) {
-        const o = [], n = lv + 1;
-        for (let i = 0; i < n; i++) o.push(s((i - (n - 1) / 2) * 7, 0, 0, 3, 7, 20));
-        return o;
-      },
-    },
-    {
-      // 상점에서 제일 비싼 비행기
-      id: 'phoenix', name: '피닉스', desc: '빠름 · 센 총 + 넓게',
-      speed: 4.9, rate: 5, color: '#ff7043',
-      charge: { name: '블레이즈 볼', kind: 'fireball', desc: '따라가는 불덩이 8개' },
-      bomb: { name: '피닉스 다이브', kind: 'phoenix', desc: '불새가 화면을 휩쓸기' },
-      shots(lv) {
-        const o = [];
-        const n = lv >= 3 ? 3 : 2;
-        for (let i = 0; i < n; i++) o.push(s((i - (n - 1) / 2) * 8, 0, 0, 3, 6, 18));
-        if (lv >= 2) o.push(s(-12, 6, -12, 2, 4, 12), s(12, 6, 12, 2, 4, 12));
-        if (lv >= 4) o.push(s(-16, 10, -26, 2, 4, 12), s(16, 10, 26, 2, 4, 12));
+        const o = [s(0, 0, 0, 4.2, 10, 24)];                                    // 1단계: 굵은 덩어리 1줄
+        if (lv >= 2) o.push(s(-12, 6, 0, 3, 8, 20), s(12, 6, 0, 3, 8, 20));       // 2단계: 옆 2줄
+        if (lv >= 3) o[0] = s(0, 0, 0, 5.5, 14, 30);                              // 3단계: 가운데 더 굵게
+        if (lv >= 4) o.push(s(-20, 10, -7, 3, 8, 18), s(20, 10, 7, 3, 8, 18));    // 4단계: 비스듬히 2줄
         return o;
       },
     },

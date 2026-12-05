@@ -1,11 +1,12 @@
 // ===== 아이템 =====
 //   P : 무기 1단계 업. 화면 안에서 튕겨 다니다가 시간이 지나면 아래로 빠져나감
 //   B : 폭탄 +1. 천천히 떨어짐
+//   H : 체력 +1칸. 천천히 떨어짐
 //   M : 점수 메달. 반짝일 때 먹으면 점수가 큼
 G.spawnItem = (game, kind, x, y) => {
   const it = { kind, x, y, r: 12, t: 0, vx: 0, vy: 0 };
   if (kind === 'P') { it.vx = (Math.random() < 0.5 ? -1 : 1) * 1.6; it.vy = -1.6; }
-  else if (kind === 'B') { it.vy = 1.1; }
+  else if (kind === 'B' || kind === 'H') { it.vy = 1.1; }
   else { it.vx = G.U.rand(-1.2, 1.2); it.vy = G.U.rand(-2, -0.5); }
   game.items.push(it);
 };
@@ -23,7 +24,7 @@ G.updateItems = (game) => {
         if (it.y < 16 && it.vy < 0) it.vy *= -1;
         if (it.y > H - 16 && it.vy > 0) it.vy *= -1;
       }
-    } else if (it.kind === 'B') {
+    } else if (it.kind === 'B' || it.kind === 'H') {
       it.y += it.vy;
     } else {                                        // 메달: 튀어 올랐다가 떨어짐
       it.vy = Math.min(it.vy + 0.05, 1.4);
@@ -45,6 +46,15 @@ G.collectItem = (game, p, it) => {
       G.sfx.play('power');
     } else {
       G.addScore(game, C.POWER_MAX_BONUS, it.x, it.y);
+      G.sfx.play('item');
+    }
+  } else if (it.kind === 'H') {                       // 체력 회복
+    if (p.hp < p.maxHp) {
+      p.hp = Math.min(p.maxHp, p.hp + C.HEAL_ITEM);
+      G.fx.text(game, p.x, p.y - 30, '체력 +1', '#69f0ae');
+      G.sfx.play('heal');
+    } else {
+      G.addScore(game, 1000, it.x, it.y);
       G.sfx.play('item');
     }
   } else if (it.kind === 'B') {

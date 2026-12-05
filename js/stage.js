@@ -44,7 +44,7 @@
       // 9. 섞어서
       train(39, 6, 0.4, (g, i) => E(g, 'zako', { x: 80 + (i % 3) * 160, vy: 3.2, shootAt: shootSome() }));
       train(41, 4, 0.3, (g) => E(g, 'swoop', { x: W - 70, vy: 3.5, dir: -1, turnY: 180 }));
-      at(43, (g) => { E(g, 'shooter', { x: 90, stopY: 180, drop: 'P' }); E(g, 'shooter', { x: 390, stopY: 180 }); });
+      at(43, (g) => { E(g, 'shooter', { x: 90, stopY: 180, drop: 'P' }); E(g, 'shooter', { x: 390, stopY: 180, drop: 'H' }); });
       // 10. 빠른 줄
       train(47, 8, 0.2, (g, i) => E(g, 'zako', { x: 60 + i * 50, vy: 4 }));
       // 11. 두 번째 큰 적 (P 떨굼)
@@ -79,7 +79,7 @@
       train(35, 5, 0.3, (g) => E(g, 'swoop', { x: 60, vy: 3.6, dir: 1, turnY: 180 }));
       train(37, 5, 0.3, (g) => E(g, 'swoop', { x: W - 60, vy: 3.6, dir: -1, turnY: 180 }));
       // 7. 슈터 세 마리 + 탱크
-      at(41, (g) => [100, 240, 380].forEach((x, i) => E(g, 'shooter', { x, stopY: 110 + (i % 2) * 40, drop: i === 2 ? 'M' : null })));
+      at(41, (g) => [100, 240, 380].forEach((x, i) => E(g, 'shooter', { x, stopY: 110 + (i % 2) * 40, drop: i === 2 ? 'H' : null })));
       train(42, 4, 0.6, (g, i) => E(g, 'tank', { x: i % 2 ? 60 : W - 60, vx: i % 2 ? 0.5 : -0.5 }));
       // 8. 빠른 줄 두 개
       train(47, 8, 0.18, (g, i) => E(g, 'zako', { x: 50 + i * 54, vy: 4.2 }));
@@ -94,11 +94,78 @@
     });
   }
 
+  // ----- STAGE 3: 사막 기지 (땅 적 많음, 헬기) -----
+  function stage3Events() {
+    return timeline((at, train) => {
+      train(2, 6, 0.35, (g, i) => E(g, 'jet', { x: i % 2 ? -20 : W + 20, y: -20, vx: i % 2 ? 3 : -3, vy: 5 }));
+      train(5, 5, 0.7, (g, i) => E(g, 'tank', { x: 80 + i * 80, vx: i % 2 ? 0.4 : -0.4 }));
+      at(8, (g) => E(g, 'heli', { x: 240, stopY: 140, drop: 'P' }));
+      at(12, (g) => { E(g, 'turret', { x: 100 }); E(g, 'turret', { x: 380 }); });
+      train(13, 6, 0.3, (g, i) => E(g, 'swoop', { x: i % 2 ? 60 : W - 60, vy: 3.6, dir: i % 2 ? 1 : -1, turnY: 220 }));
+      at(18, (g) => { E(g, 'heli', { x: 120, stopY: 120 }); E(g, 'heli', { x: 360, stopY: 160, drop: 'H' }); });
+      train(20, 8, 0.4, (g, i) => E(g, 'tank', { x: i % 2 ? 60 : W - 60, vx: i % 2 ? 0.6 : -0.6 }));
+      at(25, (g) => E(g, 'big', { x: 240, drop: 'B', stay: 420 }));
+      train(34, 6, 0.25, (g) => E(g, 'zako', { x: -20, y: 100, vx: 3.2, vy: 0.6, shootAt: shootSome() }));
+      train(35, 6, 0.25, (g) => E(g, 'zako', { x: W + 20, y: 60, vx: -3.2, vy: 0.6, shootAt: shootSome() }));
+      train(38, 4, 1, (g, i) => E(g, 'turret', { x: [120, 360, 240, 60][i], drop: i === 2 ? 'P' : null }));
+      at(42, (g) => [90, 240, 390].forEach((x, i) => E(g, 'heli', { x, stopY: 110 + (i % 2) * 50, drop: i === 1 ? 'M' : null })));
+      train(48, 8, 0.25, (g, i) => E(g, 'jet', { x: 40 + i * 57, y: -20, vx: 0, vy: 6 }));
+      at(52, (g) => { E(g, 'big', { x: 140, stay: 380, drop: 'H' }); E(g, 'big', { x: 340, stay: 380 }); });
+      train(62, 6, 0.5, (g, i) => E(g, 'tank', { x: 70 + i * 68 }));
+      train(63, 6, 0.3, (g, i) => E(g, 'swoop', { x: i % 2 ? 60 : W - 60, vy: 3.8, dir: i % 2 ? 1 : -1, turnY: 260 }));
+      at(67, (g) => [150, 330].forEach((x, i) => E(g, 'heli', { x, stopY: 140, drop: i ? 'B' : 'P' })));
+    });
+  }
+
+  // ----- STAGE 4: 구름 위 하늘 요새 (빠른 제트기) -----
+  function stage4Events() {
+    return timeline((at, train) => {
+      train(2, 8, 0.25, (g, i) => E(g, 'jet', { x: 60 + i * 50, y: -20, vx: 0, vy: 6.5 }));
+      train(5, 6, 0.3, (g, i) => E(g, 'drone', { x: 120 + (i % 2) * 240, vy: 2.4, amp: 60, ph: i }));
+      at(8, (g) => E(g, 'shooter', { x: 240, stopY: 140, drop: 'P' }));
+      train(11, 8, 0.3, (g, i) => E(g, 'jet', { x: i % 2 ? -20 : W + 20, y: -20, vx: i % 2 ? 3.5 : -3.5, vy: 5.5 }));
+      at(15, (g) => { E(g, 'heli', { x: 120, stopY: 130 }); E(g, 'heli', { x: 360, stopY: 130, drop: 'H' }); });
+      train(18, 6, 0.3, (g, i) => E(g, 'swoop', { x: i % 2 ? 60 : W - 60, vy: 3.8, dir: i % 2 ? 1 : -1, turnY: 200 }));
+      at(22, (g) => E(g, 'big', { x: 240, drop: 'B', stay: 420 }));
+      train(31, 10, 0.25, (g, i) => E(g, 'drone', { x: 80 + (i % 4) * 107, vy: 2.6, amp: 40, ph: i, shootAt: shootSome() }));
+      train(35, 8, 0.2, (g, i) => E(g, 'jet', { x: W - 40 - i * 55, y: -20, vx: -1, vy: 6.5 }));
+      at(39, (g) => [100, 240, 380].forEach((x, i) => E(g, 'shooter', { x, stopY: 120 + (i % 2) * 40, drop: i === 1 ? 'P' : null })));
+      train(44, 6, 0.3, (g) => E(g, 'zako', { x: -20, y: 80, vx: 3.4, vy: 0.8, shootAt: shootSome() }));
+      train(45, 6, 0.3, (g) => E(g, 'zako', { x: W + 20, y: 130, vx: -3.4, vy: 0.8, shootAt: shootSome() }));
+      at(49, (g) => { E(g, 'big', { x: 130, stay: 360, drop: 'H' }); E(g, 'big', { x: 350, stay: 360 }); });
+      train(58, 10, 0.2, (g, i) => E(g, 'jet', { x: i % 2 ? -20 : W + 20, y: -20, vx: i % 2 ? 3 : -3, vy: 6 }));
+      at(62, (g) => [90, 390].forEach((x, i) => E(g, 'heli', { x, stopY: 150, drop: i ? 'B' : 'M' })));
+      train(65, 8, 0.3, (g, i) => E(g, 'swoop', { x: i % 2 ? 60 : W - 60, vy: 4, dir: i % 2 ? 1 : -1, turnY: 240 }));
+    });
+  }
+
+  // ----- STAGE 5: 우주 (최종) -----
+  function stage5Events() {
+    return timeline((at, train) => {
+      train(2, 12, 0.25, (g, i) => E(g, 'drone', { x: 60 + (i % 6) * 72, vy: 2.6, amp: 30, ph: i }));
+      at(6, (g) => { E(g, 'shooter', { x: 140, stopY: 140, drop: 'P' }); E(g, 'shooter', { x: 340, stopY: 140 }); });
+      train(9, 8, 0.25, (g, i) => E(g, 'jet', { x: i % 2 ? -20 : W + 20, y: -20, vx: i % 2 ? 3.5 : -3.5, vy: 6 }));
+      at(13, (g) => E(g, 'big', { x: 240, drop: 'H', stay: 400 }));
+      train(22, 8, 0.3, (g, i) => E(g, 'swoop', { x: i % 2 ? 60 : W - 60, vy: 4, dir: i % 2 ? 1 : -1, turnY: 200 }));
+      train(25, 10, 0.25, (g, i) => E(g, 'drone', { x: 240, vy: 2.8, amp: 160, ph: i * 0.6, shootAt: shootSome() }));
+      at(29, (g) => [100, 240, 380].forEach((x, i) => E(g, 'heli', { x, stopY: 120 + (i % 2) * 40, drop: i === 1 ? 'B' : null })));
+      train(35, 10, 0.18, (g, i) => E(g, 'jet', { x: 40 + i * 44, y: -20, vx: 0, vy: 6.5 }));
+      at(39, (g) => { E(g, 'big', { x: 130, stay: 380, drop: 'P' }); E(g, 'big', { x: 350, stay: 380, drop: 'H' }); });
+      train(48, 6, 0.3, (g) => E(g, 'zako', { x: -20, y: 90, vx: 3.4, vy: 0.8, shootAt: shootSome() }));
+      train(49, 6, 0.3, (g) => E(g, 'zako', { x: W + 20, y: 140, vx: -3.4, vy: 0.8, shootAt: shootSome() }));
+      train(53, 12, 0.2, (g, i) => E(g, 'drone', { x: 60 + (i % 6) * 72, vy: 3, amp: 40, ph: i }));
+      at(58, (g) => [120, 360].forEach((x, i) => E(g, 'shooter', { x, stopY: 150, drop: i ? 'H' : 'M' })));
+      train(62, 8, 0.3, (g, i) => E(g, 'swoop', { x: i % 2 ? 60 : W - 60, vy: 4.2, dir: i % 2 ? 1 : -1, turnY: 260 }));
+      at(66, (g) => E(g, 'big', { x: 240, stay: 360, drop: 'B' }));
+    });
+  }
+
   G.STAGES = [
     {
       name: 'STAGE 1',
       sub: '바다 위 하늘',
       sky: ['#0b1d3a', '#1d4e89'],
+      bg: 'sea',
       intro: 'intro1', outro: 'outro1',
       events: stage1Events,
       boss: { name: '강철 요새', ai: 'fortress', hp: 3000, score: 50000, color: '#90a4ae', color2: '#e57373', y: 150, rx: 80, ry: 40 },
@@ -107,11 +174,35 @@
       name: 'STAGE 2',
       sub: '항구 도시',
       sky: ['#24163a', '#b4533f'],
-      city: true,                              // 바닥에 도시 (draw.js)
+      bg: 'city', toSea: true,                 // 바닥에 도시, 보스 앞에서 바다로 (draw.js)
       intro: 'intro2', outro: 'outro2',
       events: stage2Events,
       boss: { name: '강철 전함', ai: 'ship', shape: 'ship', ground: true, hp: 4200, score: 80000, color: '#78909c', color2: '#ff7043', y: 190, rx: 46, ry: 110 },
     },
-    // STAGE 3 (사막 기지) 는 여기에 추가
+    {
+      name: 'STAGE 3',
+      sub: '사막 기지',
+      bg: 'desert',
+      intro: 'intro3', outro: 'outro3',
+      events: stage3Events,
+      boss: { name: '거대 전차 샌드웜', ai: 'crawler', shape: 'crawler', ground: true, hp: 5000, score: 100000, color: '#a1887f', color2: '#e64a19', y: 170, rx: 90, ry: 70 },
+    },
+    {
+      name: 'STAGE 4',
+      sub: '구름 위 하늘 요새',
+      bg: 'sky',
+      intro: 'intro4', outro: 'outro4',
+      events: stage4Events,
+      boss: { name: '하늘 요새 아크', ai: 'ark', shape: 'ark', hp: 6000, score: 130000, color: '#eceff1', color2: '#7e57c2', y: 150, rx: 100, ry: 46 },
+    },
+    {
+      name: 'FINAL STAGE',
+      sub: '우주 — 아이언 코어',
+      bg: 'space',
+      intro: 'intro5', outro: 'outro5',
+      events: stage5Events,
+      boss: { name: '아이언 코어', ai: 'core', shape: 'core', hp: 8000, score: 200000, color: '#546e7a', color2: '#d50000', y: 170, rx: 64, ry: 64 },
+    },
+    // STAGE 6 은 여기에 추가
   ];
 })();

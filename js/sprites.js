@@ -76,7 +76,44 @@ G.SPR = (function () {
       '..kcaaaa', '..kaaaab', '...kbaab', '....kbaa', '...kcbka', '..kcbk.k', '..kkk.kb', '......kk',
     ],
   };
+  Object.assign(PLANE_ART, {
+    stinger: [
+      '.......k', '......kc', '......ka', '......ka', '......kg', '......kg', '.....kaa', '....kcaa',
+      '...kcaab', '..kcaabb', '.kkkbkaa', '......ka', '......ka', '.....kcb', '....kkbk', '....k..k',
+    ],
+    titan: [
+      '.....kkk', '....kccc', '....kcaa', '....kagg', '...kkagg', '..kcaaaa', '.kcaaaaa', 'kcaaaaaa',
+      'kaaaaaaa', 'kaaabaaa', 'kbbbbaaa', 'kkkkkbaa', '..kaakba', '..kbbkbb', '..kkkkkk', '........',
+    ],
+    shadow: [
+      '.......k', '......kc', '.....kca', '....kcag', '...kcaag', '..kcaaaa', '.kcaaaaa', 'kcaaaaaa',
+      'kaaabaaa', 'kaabbbaa', 'kabbkkba', 'kbbk..kb', 'kkk...kb', '.......k', '........', '........',
+    ],
+    aurora: [
+      '.......k', '......kc', '......kc', '......kg', '....k.kg', '...kckag', '...kaaaa', '..kcaaaa',
+      '.kcaaaab', 'kcaaaabb', 'kaaaabba', 'kbbkkkba', '...kc.ka', '..kcbkab', '..kkk.kk', '........',
+    ],
+  });
+  // T-1 (Josh 비행기)
+  PLANE_ART.t1 = [
+    '.......k', '......kc', '......ka', '......ka', '.....kag', '.....kag', '....kaaa', '...kaaaa',
+    '..kcaaab', '.kcaaabb', 'kaaabbaa', 'kkkk.kaa', '.....kaa', '....kbba', '....kkkk', '........',
+  ];
+  PLANE_ART.t2 = [
+    '.......k', '......kc', '......kc', '......ka', '.....kag', '.....kag', '.....kaa', '..k..kaa',
+    '.kck.kaa', '.kakkaab', 'kaaaaabb', 'kaabbbaa', 'kbbk.kaa', 'kkk..kba', '.....kkk', '........',
+  ];
+  const PLANE_PAL2 = {   // 2P 색
+    t1: { a: '#43d17a', b: '#1b7a45', c: '#d4ffe6' },
+    t2: { a: '#2fc46d', b: '#14603a', c: '#c8ffe0' },
+  };
   const PLANE_PAL = {
+    t1: { a: '#9c6bff', b: '#5a2fb8', c: '#e8dcff' },
+    t2: { a: '#8a4dff', b: '#4a1fa0', c: '#f0e6ff' },
+    stinger: { a: '#ffee58', b: '#f57f17', c: '#fffde7' },
+    titan:   { a: '#90a4ae', b: '#37474f', c: '#eceff1' },
+    shadow:  { a: '#7e57c2', b: '#311b92', c: '#d1c4e9' },
+    aurora:  { a: '#64ffda', b: '#00897b', c: '#e0f7fa' },
     sparrow: { a: '#4fc3f7', b: '#0277bd', c: '#e1f5fe' },
     hawk:    { a: '#66bb6a', b: '#1b5e20', c: '#c8e6c9' },
     bulldog: { a: '#ffa726', b: '#bf360c', c: '#ffe0b2' },
@@ -97,6 +134,12 @@ G.SPR = (function () {
       'kbbbaaaabbbbbaaaa', 'kkkbkkkkkkkkkbaaa', '.kbbk.......kbaaa', '..kk.........kaaa', '.............kaag',
       '.............kagg', '..............kgg', '...............kk'],
       pal: { a: '#78909c', b: '#37474f', c: '#cfd8dc', g: '#ffeb3b' } },
+    heli: { rows: ['.....k', '...kkk', '.....k', '.....k', '.....k', '....ka', '...kaa', '..kcaa', '..kaaa', '..kaaa', '..kbgg', '...kgg', '....kk'],
+      pal: { a: '#558b2f', b: '#33691e', c: '#9ccc65', g: '#b3e5fc' } },
+    jet: { rows: ['k....k', 'kk...k', 'kck.ka', '.kckaa', '.kcaaa', '..kaaa', '..kbaa', '...kba', '....kg', '....kg', '.....k'],
+      pal: { a: '#26a69a', b: '#004d40', c: '#80cbc4', g: '#ffeb3b' } },
+    drone: { rows: ['..kkk', '.kccc', 'kcaaa', 'kaarr', 'kaarr', 'kbaaa', '.kbbb', '..kkk'],
+      pal: { a: '#78909c', b: '#37474f', c: '#cfd8dc', r: '#ff1744' } },
     tank: { rows: ['kkk.kk', 'kdkkaa', 'kdkaaa', 'kkkaaa', 'kdkaaa', 'kdkaaa', 'kkkaaa', 'kdkaaa', 'kdkaaa', 'kkkaaa', 'kdkaaa', 'kdkkaa', 'kkk.kk'],
       pal: { a: '#7c8a3a', d: '#3b3b26' } },
     tankTop: { rows: ['..kk', '.kcc', 'kcaa', 'kaaa', 'kaab', '.kbb', '..kk'],
@@ -107,6 +150,7 @@ G.SPR = (function () {
   const GLYPH = {
     P: ['1111.', '1...1', '1...1', '1111.', '1....', '1....', '1....'],
     B: ['1111.', '1...1', '1...1', '1111.', '1...1', '1...1', '1111.'],
+    H: ['1...1', '1...1', '1...1', '11111', '1...1', '1...1', '1...1'],
   };
   function makeBox(letter, main, dark) {
     const [c, g] = canvas(11, 11);
@@ -196,6 +240,57 @@ G.SPR = (function () {
     return c;
   }
 
+  // 사막 거대 전차 샌드웜 (100 x 80 점): 양옆 무한궤도 + 큰 포탑
+  function makeCrawler(main, angry) {
+    const W = 100, H = 82, cx = 50;
+    const [c, g] = canvas(W, H);
+    const dark = angry ? '#5d1a0a' : '#4e342e', light = angry ? '#ffab91' : '#d7ccc8';
+    for (const tx of [2, W - 20]) {                                  // 무한궤도
+      px(g, tx, 0, 18, H, K); px(g, tx + 1, 1, 16, H - 2, '#3e3e2e');
+      for (let y = 2; y < H - 2; y += 5) px(g, tx + 1, y, 16, 2, '#22221a');
+    }
+    px(g, 18, 6, W - 36, H - 12, K); px(g, 19, 7, W - 38, H - 14, main);   // 몸통
+    px(g, 19, 7, W - 38, 3, light); px(g, 19, H - 12, W - 38, 5, dark);
+    for (let y = 14; y < H - 14; y += 10) { px(g, 24, y, 6, 4, dark); px(g, W - 30, y, 6, 4, dark); }
+    ell(g, cx, 36, 19, 19, K); ell(g, cx, 36, 18, 18, dark); ell(g, cx, 35, 16, 16, main); ell(g, cx, 32, 9, 7, light); ell(g, cx, 33, 8, 6, main);
+    for (const bx of [-6, 3]) { px(g, cx + bx, 50, 4, 30, K); px(g, cx + bx + 1, 50, 2, 29, '#37474f'); }   // 포신 2개 (아래로)
+    for (const sx of [-26, 26]) { ell(g, cx + sx, 64, 5, 5, K); ell(g, cx + sx, 64, 4, 4, '#37474f'); px(g, cx + sx - 1, 68, 2, 8, K); }
+    if (angry) { ell(g, cx, 34, 5, 4, '#ff1744'); px(g, cx - 1, 33, 2, 2, '#ffea00'); for (let y = 10; y < 70; y += 12) { px(g, 21, y, 2, 2, '#ff1744'); px(g, W - 23, y, 2, 2, '#ff1744'); } }
+    return c;
+  }
+
+  // 하늘 요새 아크 (104 x 54 점): 커다란 비행선
+  function makeArk(main, angry) {
+    const W = 104, H = 56, cx = 52, cy = 26;
+    const [c, g] = canvas(W, H);
+    const dark = angry ? '#4527a0' : '#90a4ae', light = '#ffffff';
+    for (const sx of [-40, 40]) { px(g, cx + sx - 6, 2, 12, 12, K); px(g, cx + sx - 5, 3, 10, 10, dark); }   // 꼬리 날개 (위)
+    ell(g, cx, cy, 50, 22, K); ell(g, cx, cy, 49, 21, main); ell(g, cx, cy + 6, 44, 13, dark); ell(g, cx, cy + 2, 44, 14, main);
+    ell(g, cx, cy - 10, 34, 5, light);
+    for (let x = -40; x <= 40; x += 10) px(g, cx + x, cy - 20, 1, 40, '#00000022');                 // 이음매
+    px(g, cx - 18, cy + 14, 37, 12, K); px(g, cx - 17, cy + 15, 35, 10, '#455a64');                   // 아래 곤돌라
+    for (let x = -14; x <= 12; x += 6) px(g, cx + x, cy + 18, 3, 3, angry ? '#ff5252' : '#ffee58');
+    for (const sx of [-46, 46]) { px(g, cx + sx - 4, cy - 2, 8, 10, K); px(g, cx + sx - 3, cy - 1, 6, 8, '#37474f'); px(g, cx + sx - 6, cy + 8, 12, 2, '#cfd8dc'); }   // 엔진 + 프로펠러
+    for (const [tx, ty] of [[-24, 8], [24, 8], [0, 12]]) { ell(g, cx + tx, cy + ty, 4, 4, K); ell(g, cx + tx, cy + ty, 3, 3, '#263238'); px(g, cx + tx - 1, cy + ty + 3, 2, 6, K); }
+    if (angry) { ell(g, cx, cy - 2, 6, 4, K); ell(g, cx, cy - 2, 5, 3, '#ff1744'); px(g, cx - 1, cy - 3, 2, 2, '#ffea00'); }
+    return c;
+  }
+
+  // 아이언 코어 (70 x 70 점): 빛나는 금속 공
+  function makeCore(main, angry) {
+    const W = 70, cx = 35;
+    const [c, g] = canvas(W, W);
+    const dark = angry ? '#4a0000' : '#263238', light = angry ? '#ff8a80' : '#b0bec5', eye = angry ? '#ff1744' : '#00e5ff';
+    ell(g, cx, cx, 33, 33, K); ell(g, cx, cx, 32, 32, dark); ell(g, cx - 2, cx - 2, 29, 29, main);
+    ell(g, cx - 10, cx - 12, 10, 6, light); ell(g, cx - 9, cx - 11, 8, 4, main);
+    for (let a = 0; a < 8; a++) {                                    // 판넬 무늬
+      const x = cx + Math.round(Math.cos(a * Math.PI / 4) * 22), y = cx + Math.round(Math.sin(a * Math.PI / 4) * 22);
+      px(g, x - 2, y - 2, 4, 4, dark); px(g, x - 1, y - 1, 2, 2, eye);
+    }
+    ell(g, cx, cx, 12, 12, K); ell(g, cx, cx, 11, 11, '#000'); ell(g, cx, cx, 8, 8, eye); ell(g, cx, cx, 4, 4, '#ffffff');
+    return c;
+  }
+
   // ---------- 땅 포대 ----------
   function makeTurretBase() {
     const [c, g] = canvas(19, 19);
@@ -281,11 +376,69 @@ G.SPR = (function () {
     return c;
   }
 
+  // 사막 (240 x 480 점): 모래 언덕 + 활주로 + 벙커
+  function makeDesert() {
+    const r = rng(303), [c, g] = canvas(240, 480);
+    px(g, 0, 0, 240, 480, '#d9b96e');
+    for (let i = 0; i < 1500; i++) px(g, Math.floor(r() * 240), Math.floor(r() * 480), 1, 1, r() < 0.5 ? '#cfae62' : '#e6c987');
+    for (let i = 0; i < 40; i++) {                                   // 모래 언덕 줄
+      const y = Math.floor(r() * 470), x0 = Math.floor(r() * 200), len = 20 + Math.floor(r() * 40);
+      for (let x = 0; x < len; x++) px(g, x0 + x, y + Math.round(Math.sin(x * 0.2) * 2), 1, 2, '#b8954a');
+    }
+    px(g, 150, 0, 40, 480, '#8d8d8d'); px(g, 152, 0, 36, 480, '#757575');       // 활주로
+    for (let y = 4; y < 480; y += 24) px(g, 169, y, 2, 12, '#ffffff');
+    for (const [bx, by] of [[30, 60], [80, 200], [40, 330], [210, 140], [205, 400]]) {   // 벙커
+      ell(g, bx, by, 14, 10, K); ell(g, bx, by, 13, 9, '#9e8a5c'); ell(g, bx, by - 2, 9, 5, '#b8a36e'); px(g, bx - 4, by + 5, 8, 3, '#3e3e2e');
+    }
+    for (let i = 0; i < 14; i++) { const x = Math.floor(r() * 140), y = Math.floor(r() * 470); px(g, x, y, 2, 6, '#558b2f'); px(g, x - 2, y + 2, 2, 2, '#558b2f'); px(g, x + 2, y + 1, 2, 2, '#558b2f'); }   // 선인장
+    return c;
+  }
+
+  // 구름 바다 (240 x 480 점)
+  function makeSkyTile() {
+    const r = rng(404), [c, g] = canvas(240, 480);
+    px(g, 0, 0, 240, 480, '#7ec8f2');
+    for (let i = 0; i < 60; i++) {
+      const x = Math.floor(r() * 240), y = 20 + Math.floor(r() * 440), rx = 14 + Math.floor(r() * 26), ry = 6 + Math.floor(r() * 10);
+      ell(g, x, y + 3, rx, ry, '#b3d9ee'); ell(g, x, y, rx, ry, '#f5fbff'); ell(g, x - 3, y - 2, Math.floor(rx * 0.6), Math.floor(ry * 0.5), '#ffffff');
+    }
+    return c;
+  }
+
+  // 우주 (240 x 480 점): 별 + 성운 + 행성
+  function makeSpace() {
+    const r = rng(505), [c, g] = canvas(240, 480);
+    px(g, 0, 0, 240, 480, '#060818');
+    for (let i = 0; i < 8; i++) {                                    // 성운
+      const x = Math.floor(r() * 240), y = 30 + Math.floor(r() * 420);
+      ell(g, x, y, 30 + Math.floor(r() * 30), 14 + Math.floor(r() * 14), i % 2 ? 'rgba(120,60,200,0.18)' : 'rgba(40,120,220,0.15)');
+    }
+    for (let i = 0; i < 500; i++) px(g, Math.floor(r() * 240), Math.floor(r() * 480), 1, 1, ['#ffffff', '#90caf9', '#fff59d', '#9e9e9e'][Math.floor(r() * 4)]);
+    ell(g, 170, 120, 26, 26, '#1a237e'); ell(g, 166, 116, 24, 24, '#3949ab'); ell(g, 160, 110, 12, 10, '#5c6bc0');   // 행성
+    for (let x = -40; x <= 40; x++) px(g, 170 + x, 120 + Math.round(x * 0.25), 1, 1, '#c5cae9');
+    ell(g, 50, 360, 10, 10, '#4e342e'); ell(g, 48, 358, 8, 8, '#795548');                                          // 작은 행성
+    return c;
+  }
+
+  // 빛나는 효과 (가운데가 밝고 바깥은 투명) — 색마다 하나씩 만들어 둠
+  const glowCache = {};
+  function glow(color) {
+    if (!glowCache[color]) {
+      const [c, g] = canvas(32, 32);
+      const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      gr.addColorStop(0, color); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+      glowCache[color] = c;
+    }
+    return glowCache[color];
+  }
+
   // ---------- 만들기 ----------
   function build() {
     built = true;
     for (const id in PLANE_ART) {
       S['plane_' + id] = fromRows(PLANE_ART[id], Object.assign({ k: K, g: '#80deea' }, PLANE_PAL[id]));
+      if (PLANE_PAL2[id]) S['plane_' + id + '_2'] = fromRows(PLANE_ART[id], Object.assign({ k: K, g: '#80deea' }, PLANE_PAL2[id]));
     }
     for (const id in ENEMY_ART) {
       const e = ENEMY_ART[id];
@@ -295,6 +448,7 @@ G.SPR = (function () {
     S.turret = makeTurretBase(); S.turret_w = white(S.turret);
     S.itemP = makeBox('P', '#e53935', '#8e0000');
     S.itemB = makeBox('B', '#43a047', '#1b5e20');
+    S.itemH = makeBox('H', '#ec407a', '#880e4f');
     S.medal = [0, 1, 2, 3].map((f) => makeMedal(f, false));
     S.medalShiny = [0, 1, 2, 3].map((f) => makeMedal(f, true));
     S.coin = makeCoin();
@@ -304,26 +458,31 @@ G.SPR = (function () {
     S.bigmissile = fromRows(['...k', '..kw', '..kw', '.kww', '.kwd', '.kaa', '.kaa', '.kaa', '.kaa', '.kaa', '.kwd', 'kkaa', 'kaka', 'k.ka', '...k'],
       { k: K, w: '#fff3e0', d: '#ff9800', a: '#ffb74d' });
     S.faces = {
-      sky: fromRows(FACE.pilot, Object.assign({ a: '#29b6f6', c: '#ffffff' }, SKIN)),
-      wind: fromRows(FACE.pilot, Object.assign({ a: '#ff9800', c: '#ffeb3b' }, SKIN)),
+      sky: fromRows(FACE.pilot, Object.assign({ a: '#9c6bff', c: '#ffffff' }, SKIN)),
+      wind: fromRows(FACE.pilot, Object.assign({ a: '#43d17a', c: '#ffeb3b' }, SKIN)),
       yoon: fromRows(FACE.yoon, Object.assign({ a: '#37474f', b: '#212121', y: '#ffd54f', h: '#bdbdbd' }, SKIN)),
       boss: fromRows(FACE.robot, { k: K, d: '#607d8b', r: '#ff1744' }),
     };
     S.clouds = [11, 22, 33].map(makeCloud);
     S.sea = makeSea();
     S.city = makeCity();
+    S.desert = makeDesert();
+    S.sky = makeSkyTile();
+    S.space = makeSpace();
     S.bossCache = {};
   }
 
   return {
     get(name) { if (!built) build(); return S[name]; },
+    glow(color) { if (!built) build(); return glow(color); },
     // 보스 그림 (기본 / 화난 모습) — 처음 쓸 때 만들어 둠
     boss(def, angry) {
       if (!built) build();
       const key = def.ai + (angry ? '_angry' : '');
       if (!S.bossCache[key]) {
         const col = angry ? def.color2 : def.color;
-        const img = def.shape === 'ship' ? makeShip(col, angry) : makeFortress(col, angry);
+        const make = { ship: makeShip, crawler: makeCrawler, ark: makeArk, core: makeCore }[def.shape] || makeFortress;
+        const img = make(col, angry);
         S.bossCache[key] = { img, white: white(img) };
       }
       return S.bossCache[key];

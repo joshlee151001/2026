@@ -21,6 +21,9 @@ G.CFG = {
   PLAYER_ITEM_R: 22,      // 아이템 먹는 범위
   P_BULLET_SPEED: 14,     // 내 총알 속도
 
+  HIT_INV: 90,            // 맞고 나서 무적 시간 (체력 1칸 깎이고 깜빡임)
+  HEAL_ITEM: 1,           // H 아이템 = 체력 +1칸
+
   RESPAWN_DELAY: 60,      // 죽고 나서 다시 나오기까지
   RESPAWN_INV: 180,       // 다시 나온 뒤 무적 시간 (깜빡임)
 
@@ -48,12 +51,13 @@ G.CFG = {
   COIN_SCORE_DIV: 100,    // 게임 끝나면 점수 ÷ 100 만큼 코인
   COIN_MEDAL: 1,          // 메달 1개당 코인
   COIN_BOSS: 100,         // 보스 1마리당 코인
-  PLANE_PRICE: { sparrow: 0, hawk: 1500, bulldog: 2500, phoenix: 8000 },
+  PLANE_PRICE: { t1: 0, t2: 1100 },   // 비행기 가격 (planes.js 의 id)
   UPGRADE_MAX: 5,                             // 강화 최대 레벨
   UPGRADE_COST: [300, 600, 1000, 1500, 2200], // 레벨 1, 2, 3, 4, 5 가격
   UP_ATK: 0.10,           // 공격력 강화 1레벨 = 데미지 +10%
   UP_SPD: 0.05,           // 속도 강화 1레벨 = +5%
   UP_CHG: 0.10,           // 차지 속도 강화 1레벨 = 차지 시간 -10%
+  UP_HP: 1,               // 체력 강화 1레벨 = 체력 +1칸
 
   DEBUG_GOD: false,       // 테스트용: true 면 안 죽음
 };

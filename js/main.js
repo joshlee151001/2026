@@ -12,7 +12,7 @@
   let nameEntry = null;
   let paused = false;
   let frame = 0;          // 화면 전체 프레임 (깜빡임 등)
-  let titleT = 0;         // 타이틀 화면 시간 (조작 설명 ↔ 랭킹 번갈아)
+  let titleHelp = false;  // 타이틀에서 조작법 창 열림
   G.frameCount = 0;
   G.hiscore = G.rank.hi();
 
@@ -111,7 +111,7 @@
       const lastT = g.events.length ? g.events[g.events.length - 1].t : 0;
       if (g.evIdx >= g.events.length && (g.enemies.length === 0 || g.st > lastT + 600)) {
         g.phase = 'warning'; g.pt = 0;
-        g.toSea = true; g.seaT = 0;                     // 보스 앞: 배경이 바다로 바뀜 (항구 → 바다)
+        if (S.toSea) { g.toSea = true; g.seaT = 0; }      // 스테이지 2: 보스 앞에서 배경이 바다로 (항구 → 바다)
         banner('WARNING', S.boss.name + ' 접근 중!', 180);
         G.sfx.play('warning');
       }
@@ -157,6 +157,10 @@
       if (b.y < 0 || b.gone) continue;
       for (const e of g.enemies) {
         if (!e.dead && e.y > 0 && G.U.hit(b, e)) {
+          if (b.pierce) {                        // 관통탄: 적 하나당 한 번만 맞히고 계속 날아감
+            if (!b.hits.has(e)) { b.hits.add(e); G.damageEnemy(g, e, b.dmg); }
+            continue;
+          }
           b.gone = true;
           if (b.kind === 'bigmissile') G.blast(g, b.x, b.y, 110, b.blastDmg);
           else G.damageEnemy(g, e, b.dmg);
@@ -166,6 +170,7 @@
       if (!b.gone && g.boss && g.boss.touches(b)) {
         b.gone = true;
         if (b.kind === 'bigmissile') G.blast(g, b.x, b.y, 110, b.blastDmg);
+        else if (b.kind === 'cannon') { g.boss.damage(g, b.bossDmg); G.fx.explode(g, b.x, b.y, 'big'); G.sfx.play('bigboom'); }
         else g.boss.damage(g, b.dmg);          // 등장 · 변신 중엔 데미지 0 (총알은 막힘)
         if (Math.random() < 0.3) G.fx.spark(g, b.x, b.y);
       }
@@ -179,12 +184,12 @@
         }
       }
       if (!p.canBeHit()) continue;
-      let dead = false;
-      for (const b of g.eBullets) if (G.U.hit(p, b)) { b.gone = true; dead = true; break; }
-      // 땅 위의 적(탱크 · 포대 · 전함)은 몸에 부딪혀도 안 죽음
-      if (!dead) for (const e of g.enemies) if (!e.dead && !e.ground && G.U.hit(p, e)) { dead = true; break; }
-      if (!dead && g.boss && g.boss.rams(p)) dead = true;
-      if (dead) p.die(g);
+      let hit = false;
+      for (const b of g.eBullets) if (G.U.hit(p, b)) { b.gone = true; hit = true; break; }
+      // 땅 위의 적(탱크 · 포대 · 전함)은 몸에 부딪혀도 괜찮음. 공중 적과 부딪히면 나도 맞고 적도 데미지
+      if (!hit) for (const e of g.enemies) if (!e.dead && !e.ground && G.U.hit(p, e)) { hit = true; G.damageEnemy(g, e, 20); break; }
+      if (!hit && g.boss && g.boss.rams(p)) hit = true;
+      if (hit) p.hurt(g);                       // 체력 1칸 (0 이 되면 폭발)
     }
   }
 
@@ -222,7 +227,7 @@
 
   function toTitle() {
     scene = 'title';
-    titleT = 0;
+    titleHelp = false;
   }
 
   function toHome() {
@@ -280,11 +285,20 @@
   function update() {
     frame++;
     const I = G.input;
+    // 마우스 · 터치로 누른 메뉴 버튼 (키를 누른 것처럼 바꾸거나, 화면을 바로 옮김)
+    const tap = G.ui.take();
+    if (tap) {
+      const r = tap();
+      if (r && r.go === 'select') { newSelect(r.player); I.endFrame(); return; }
+      if (r && r.go === 'title') { toTitle(); I.endFrame(); return; }
+    }
     if (I.sys('mute')) G.sfx.toggle();
 
     if (scene === 'title') {
-      titleT++;
-      if (I.pp(1, 'fire') || I.pp(2, 'fire')) { toHome(); G.sfx.play('select'); }
+      const fire = I.pp(1, 'fire') || I.pp(2, 'fire'), bomb = I.pp(1, 'bomb') || I.pp(2, 'bomb');
+      if (titleHelp) { if (fire || bomb || I.sys('back')) { titleHelp = false; G.sfx.play('pause'); } }   // 조작법 닫기
+      else if (bomb) { titleHelp = true; G.sfx.play('select'); }                                       // 조작법 열기
+      else if (fire) { toHome(); G.sfx.play('select'); }
     } else if (scene === 'home') {
       const r = G.home.update(I);
       if (r && r.go === 'select') newSelect(r.player);
@@ -311,10 +325,11 @@
   }
 
   function render() {
+    G.ui.begin();                       // 이번 화면의 버튼 목록 새로 만들기
     if (scene === 'home') { G.home.render(ctx, frame); return; }
     if (scene === 'title' || scene === 'select') {
       G.draw.bg(ctx, null, null);
-      if (scene === 'title') G.hud.title(ctx, frame, Math.floor(titleT / 360) % 2);
+      if (scene === 'title') G.hud.title(ctx, frame, titleHelp);
       else G.hud.select(ctx, sel, frame);
       return;
     }
@@ -327,6 +342,7 @@
 
   // 다른 창을 누르면 자동 일시정지
   G.onBlur = () => { if (scene === 'play') paused = true; };
+  G.ui.attach(canvas);
 
   // ----- 고정 60프레임 반복 (모니터가 144Hz 여도 게임 속도는 같게) -----
   const STEP = 1000 / 60;
@@ -345,9 +361,10 @@
   // 테스트용 연결 (브라우저 콘솔에서 __g.game 등으로 볼 수 있음)
   window.__g = {
     get scene() { return scene; }, get game() { return game; }, get sel() { return sel; },
-    get paused() { return paused; }, get nameEntry() { return nameEntry; },
+    get paused() { return paused; }, get titleHelp() { return titleHelp; }, get nameEntry() { return nameEntry; },
     start: (choices) => newGame(choices),
     step: (k = 1) => { for (let i = 0; i < k; i++) update(); },
     render,
+    tap: (x, y) => { render(); const ok = G.ui._tapAt(x, y); update(); return ok; },   // 테스트용: 화면 (x, y) 클릭
   };
 })();

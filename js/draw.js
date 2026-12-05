@@ -27,6 +27,16 @@ G.draw = {};
   }
   D.spr = spr;
 
+  // 빛나는 효과: 밝게 더하기(lighter)로 겹쳐 그림
+  function glow(ctx, x, y, r, color, alpha = 1) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(SP.glow(color), x - r, y - r, r * 2, r * 2);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  D.glow = glow;
+
   // 점으로 된 동그라미 테두리
   function pxRing(ctx, x, y, r, color, size = 4) {
     ctx.fillStyle = color;
@@ -45,28 +55,56 @@ G.draw = {};
     const { W, H, SCROLL_GROUND } = G.CFG;
     const scroll = game ? game.scroll : performance.now() / 16;
     ctx.imageSmoothingEnabled = false;
-    if (!stage) {                                          // 타이틀 · 홈: 밤하늘
+    if (!stage) {                                          // 타이틀 · 홈: 네온 미래 (2026)
       const gr = ctx.createLinearGradient(0, 0, 0, H);
-      gr.addColorStop(0, '#05070f'); gr.addColorStop(1, '#1a2340');
+      gr.addColorStop(0, '#05010f'); gr.addColorStop(0.55, '#1a0638'); gr.addColorStop(1, '#2a0a4a');
       ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
       for (const s of stars) {
-        ctx.fillStyle = (Math.floor(scroll / 20 + s.x) % 7) ? '#ffffff88' : '#fff';
-        ctx.fillRect(snap(s.x), snap((s.y + scroll * s.sp) % H), 2, 2);
+        if (s.y > H * 0.6) continue;
+        ctx.fillStyle = (Math.floor(scroll / 20 + s.x) % 7) ? '#ffffff66' : '#fff';
+        ctx.fillRect(snap(s.x), snap(s.y), 2, 2);
       }
+      const hz = Math.round(H * 0.62);                      // 지평선
+      // 네온 해 (줄무늬)
+      const sun = ctx.createLinearGradient(0, hz - 170, 0, hz);
+      sun.addColorStop(0, '#ffe066'); sun.addColorStop(0.5, '#ff5fa2'); sun.addColorStop(1, '#b000ff');
+      ctx.save();
+      ctx.beginPath(); ctx.arc(W / 2, hz, 130, Math.PI, 0); ctx.closePath(); ctx.clip();
+      ctx.fillStyle = sun; ctx.fillRect(0, hz - 140, W, 140);
+      ctx.fillStyle = '#1a0638';
+      for (let i = 0; i < 7; i++) { const yy = hz - 10 - i * 14; ctx.fillRect(0, yy, W, 2 + (6 - i) * 0.8); }
+      ctx.restore();
+      glow(ctx, W / 2, hz - 40, 220, '#ff2bd6', 0.35);
+      // 바닥 격자 (앞으로 움직임)
+      ctx.fillStyle = '#0a0118'; ctx.fillRect(0, hz, W, H - hz);
+      ctx.strokeStyle = 'rgba(255,43,214,0.75)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(0, hz); ctx.lineTo(W, hz); ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,240,255,0.45)';
+      for (let i = -12; i <= 12; i++) { ctx.beginPath(); ctx.moveTo(W / 2 + i * 14, hz); ctx.lineTo(W / 2 + i * 110, H); ctx.stroke(); }
+      const ph = (scroll * 0.02) % 1;
+      for (let i = 0; i < 12; i++) {
+        const t = (i + ph) / 12, yy = hz + (H - hz) * t * t;
+        ctx.globalAlpha = 0.2 + t * 0.6; ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
       return;
     }
-    const tile = SP.get(stage.city ? 'city' : 'sea');
+    const tile = SP.get(stage.bg || 'sea');
     const T = tile.height * SC, off = (scroll * SCROLL_GROUND) % T;
     for (let y = off - T; y < H; y += T) ctx.drawImage(tile, 0, Math.round(y), tile.width * SC, T);
     // 항구 도시 보스 앞: 바다가 서서히 나타남 (전함은 바다 위에)
-    if (stage.city && game && game.toSea) {
+    if (stage.toSea && game && game.toSea) {
       ctx.globalAlpha = Math.min(1, game.seaT / 150);
       const sea = SP.get('sea');
       for (let y = off - T; y < H; y += T) ctx.drawImage(sea, 0, Math.round(y), sea.width * SC, T);
       ctx.globalAlpha = 1;
     }
+    if (stage.bg === 'space') {                           // 우주: 빠르게 지나가는 별
+      ctx.fillStyle = '#ffffff';
+      for (const s of stars) ctx.fillRect(snap(s.x), snap((s.y + scroll * s.sp * 4) % H), 2, 2 + Math.round(s.sp * 3));
+    }
     // 저녁 노을 (스테이지 2)
-    if (stage.city) {
+    if (stage.bg === 'city') {
       const gr = ctx.createLinearGradient(0, 0, 0, H);
       gr.addColorStop(0, 'rgba(60,20,80,0.35)'); gr.addColorStop(1, 'rgba(255,120,60,0.18)');
       ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
@@ -76,6 +114,8 @@ G.draw = {};
   // 구름 (땅 적보다 위, 비행기보다 아래)
   D.clouds = (ctx, game) => {
     const { H } = G.CFG;
+    const st = G.STAGES[game.stage];
+    if (st && st.bg === 'space') return;                   // 우주엔 구름 없음
     ctx.globalAlpha = 0.55;
     for (const c of cloudSpots) {
       const y = ((c.y + game.scroll * c.sp) % (H + 200)) - 100;
@@ -85,9 +125,11 @@ G.draw = {};
   };
 
   // ----- 비행기 (플레이어 · 선택 · 상점) -----
-  D.plane = (ctx, x, y, planeOrColor, tilt = 0, scale = 1) => {
+  // n = 2 면 2P 색 그림
+  D.plane = (ctx, x, y, planeOrColor, tilt = 0, scale = 1, n = 1) => {
     const id = typeof planeOrColor === 'object' ? planeOrColor.id : (G.PLANES.find((p) => p.color === planeOrColor) || G.PLANES[0]).id;
-    const img = SP.get('plane_' + id);
+    const img = (n === 2 && SP.get('plane_' + id + '_2')) || SP.get('plane_' + id)
+      || (n === 2 ? SP.get('plane_t1_2') : SP.get('plane_t1'));   // 그림 없는 새 비행기는 일단 T-1 그림
     const s = SC * scale;
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
@@ -108,13 +150,13 @@ G.draw = {};
     if (!p.alive) return;
     if (!(p.inv > 0 && (frame >> 2) % 2)) {               // 무적일 때 깜빡임
       flame(ctx, p.x, p.y + 15, frame);
-      D.plane(ctx, p.x, p.y, p.plane, p.tilt);
+      D.plane(ctx, p.x, p.y, p.plane, p.tilt, 1, p.n);
       ctx.fillStyle = '#fff';                               // 맞는 범위 (흰 점)
       ctx.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 2, 4, 4);
       ctx.fillStyle = '#ff1744';
       ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 2, 2);
     }
-    ctx.fillStyle = p.plane.color;
+    ctx.fillStyle = p.color;
     ctx.font = 'bold 10px monospace';
     ctx.textAlign = 'center';
     ctx.fillText(p.n + 'P', p.x, p.y + 30);
@@ -135,8 +177,26 @@ G.draw = {};
 
   // ----- 내 총알 -----
   D.pBullet = (ctx, b, frame) => {
+    if (b.kind === 'chunk') {                             // T-2: 덩어리 레이저 (굵고 짧은 빛 덩어리)
+      const w = b.w, h = b.h;
+      glow(ctx, b.x, b.y, Math.max(w, h) * 0.9, b.color, b.big2 ? 0.9 : 0.6);
+      ctx.save(); ctx.translate(Math.round(b.x), Math.round(b.y)); if (b.a) ctx.rotate(b.a);
+      ctx.fillStyle = '#141423'; ctx.fillRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4);
+      ctx.fillStyle = b.color; ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.fillStyle = '#fff'; ctx.fillRect(-w / 4, -h / 2 + 2, w / 2, h - 6);
+      ctx.restore();
+      return;
+    }
     if (b.kind === 'homing') {
       if (b.fire) { spr(ctx, SP.get('fireball'), b.x, b.y, 2 + ((frame >> 2) % 2) * 0.3); return; }
+      if (b.ai) {                                          // T-AI 소총: 빛나는 추적탄
+        glow(ctx, b.x, b.y, 16, b.color, 0.6);
+        ctx.fillStyle = '#141423'; ctx.fillRect(snap(b.x) - 6, snap(b.y) - 6, 12, 12);
+        ctx.fillStyle = b.color; ctx.fillRect(snap(b.x) - 4, snap(b.y) - 4, 8, 8);
+        ctx.fillStyle = '#fff'; ctx.fillRect(snap(b.x) - 2, snap(b.y) - 2, 4, 4);
+        ctx.fillStyle = b.color; ctx.fillRect(snap(b.x - b.vx) - 2, snap(b.y - b.vy) - 2, 4, 4); ctx.fillRect(snap(b.x - b.vx * 2) - 1, snap(b.y - b.vy * 2) - 1, 2, 2);
+        return;
+      }
       spr(ctx, SP.get('homing'), b.x, b.y, 2, b.a);
       return;
     }
@@ -145,10 +205,30 @@ G.draw = {};
       flame(ctx, b.x, b.y + 15, frame, 2);
       return;
     }
+    if (b.kind === 'cannon') {                            // 타이탄 캐논: 큰 포탄
+      glow(ctx, b.x, b.y, 40, '#ffcc80', 0.8);
+      ctx.fillStyle = '#141423'; ctx.fillRect(snap(b.x) - 12, snap(b.y) - 16, 24, 32);
+      ctx.fillStyle = '#b0bec5'; ctx.fillRect(snap(b.x) - 10, snap(b.y) - 10, 20, 24);
+      ctx.fillStyle = '#eceff1'; ctx.fillRect(snap(b.x) - 8, snap(b.y) - 14, 16, 6); ctx.fillRect(snap(b.x) - 6, snap(b.y) - 16, 12, 2);
+      flame(ctx, b.x, b.y + 16, frame, 2);
+      return;
+    }
+    if (b.kind === 'blade') {                             // 섀도 블레이드: 초승달 칼날
+      glow(ctx, b.x, b.y, 30, '#b388ff', 0.9);
+      ctx.save(); ctx.translate(Math.round(b.x), Math.round(b.y)); ctx.rotate(b.a);
+      for (let i = -7; i <= 7; i++) {
+        const y = Math.round((i * i) * 0.18) - 4;
+        ctx.fillStyle = Math.abs(i) > 5 ? '#7e57c2' : '#ede7f6';
+        ctx.fillRect(i * 2 - 1, y, 2, 4);
+      }
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.translate(Math.round(b.x), Math.round(b.y));
     if (b.a) ctx.rotate(b.a);
     const w = snap(b.w) || 2, h = snap(b.h);
+    if (b.big || b.pierce) { ctx.restore(); glow(ctx, b.x, b.y, 16, b.color, 0.7); ctx.save(); ctx.translate(Math.round(b.x), Math.round(b.y)); if (b.a) ctx.rotate(b.a); }
     ctx.fillStyle = b.big ? '#4fc3f7' : b.color;
     ctx.fillRect(-w / 2 - 2, -h / 2, w + 4, h);
     ctx.fillStyle = '#fff';
@@ -160,8 +240,9 @@ G.draw = {};
   D.beam = (ctx, bm, frame) => {
     const k = bm.t / bm.life, w = snap(bm.w * (k < 0.1 ? k * 10 : k > 0.85 ? (1 - k) / 0.15 : 1));
     const x = snap(bm.x);
-    ctx.fillStyle = '#1b5e20'; ctx.fillRect(x - w / 2 - 4, 0, w + 8, bm.y);
-    ctx.fillStyle = '#66bb6a'; ctx.fillRect(x - w / 2, 0, w, bm.y);
+    glow(ctx, x, bm.y - 10, 40, bm.prism ? '#ffffff' : '#69f0ae', 0.9);
+    ctx.fillStyle = bm.prism ? `hsl(${(frame * 8 + bm.dx * 3) % 360},100%,35%)` : '#1b5e20'; ctx.fillRect(x - w / 2 - 4, 0, w + 8, bm.y);
+    ctx.fillStyle = bm.prism ? `hsl(${(frame * 8 + bm.dx * 3) % 360},100%,65%)` : '#66bb6a'; ctx.fillRect(x - w / 2, 0, w, bm.y);
     ctx.fillStyle = (frame >> 1) % 2 ? '#ffffff' : '#c8e6c9';
     ctx.fillRect(x - w / 4, 0, w / 2, bm.y);
     ctx.fillStyle = '#e8f5e9';
@@ -169,6 +250,14 @@ G.draw = {};
   };
 
   D.eBullet = (ctx, b) => spr(ctx, SP.get('eBullet'), b.x, b.y, (b.r * 2 + 2) / 5);
+  D.eBulletGlow = (ctx, list) => {                          // 적 총알 뒤에 분홍 빛 (잘 보이게)
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.55;
+    const img = SP.glow('#ff4081');
+    for (const b of list) ctx.drawImage(img, b.x - 14, b.y - 14, 28, 28);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  };
 
   // ----- 적 -----
   D.enemy = (ctx, e, frame) => {
@@ -185,6 +274,14 @@ G.draw = {};
       for (const sx of [-6, 0, 6]) { ctx.fillStyle = '#141423'; ctx.fillRect(sx - 3, 4, 6, 20); ctx.fillStyle = '#3e2723'; ctx.fillRect(sx - 1, 6, 2, 16); }
       ctx.restore();
       ctx.fillStyle = e.flash ? '#fff' : '#a1887f'; ctx.fillRect(snap(e.x) - 6, snap(e.y) - 6, 12, 12);
+    } else if (e.type === 'heli') {
+      spr(ctx, SP.get('heli' + w), e.x, e.y);
+      ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y + 4)); ctx.rotate(frame * 0.5);   // 프로펠러
+      ctx.fillStyle = 'rgba(20,20,35,0.75)'; ctx.fillRect(-22, -2, 44, 4); ctx.fillRect(-2, -22, 4, 44);
+      ctx.restore();
+    } else if (e.type === 'drone') {
+      glow(ctx, e.x, e.y, 18, '#ff1744', 0.5 + 0.3 * Math.sin(frame * 0.3));
+      spr(ctx, SP.get('drone' + w), e.x, e.y);
     } else {
       if (e.type !== 'big') flame(ctx, e.x, e.y - e.r - 6, frame);
       spr(ctx, SP.get(e.type + w), e.x, e.y);
@@ -203,7 +300,18 @@ G.draw = {};
     let x = b.x, y = b.y;
     if (b.phase === 2 || b.phase === 4) { x += G.U.rand(-3, 3); y += G.U.rand(-3, 3); }   // 덜덜
     const s = SC * (b.rx / b.def.rx);
-    spr(ctx, b.flash ? art.white : art.img, x, y, s);
+    if (b.def.shape === 'core') {                           // 아이언 코어: 빛 + 도는 구슬
+      glow(ctx, x, y, b.rx * 1.8, angry ? '#ff1744' : '#00e5ff', 0.5);
+      for (let i = 0; i < 8; i++) {
+        const a = b.t * 0.03 + i * Math.PI / 4, R = b.rx + 18;
+        ctx.fillStyle = '#141423'; ctx.fillRect(snap(x + Math.cos(a) * R) - 6, snap(y + Math.sin(a) * R) - 6, 12, 12);
+        ctx.fillStyle = angry ? '#ff5252' : '#80deea'; ctx.fillRect(snap(x + Math.cos(a) * R) - 4, snap(y + Math.sin(a) * R) - 4, 8, 8);
+      }
+    }
+    spr(ctx, art.img, x, y, s);
+    if (b.flash && b.t % 8 < 2) {                          // 맞으면 살짝 하얗게 번쩍 (계속 하얗지 않게)
+      ctx.globalAlpha = 0.45; spr(ctx, art.white, x, y, s); ctx.globalAlpha = 1;
+    }
   };
 
   // ----- 아이템 -----
@@ -213,7 +321,8 @@ G.draw = {};
       spr(ctx, frames[Math.floor(it.t / 6) % 4], it.x, it.y);
       return;
     }
-    spr(ctx, SP.get(it.kind === 'P' ? 'itemP' : 'itemB'), it.x, it.y + Math.sin(it.t * 0.15) * 2);
+    glow(ctx, it.x, it.y, 22, it.kind === 'P' ? '#ff5252' : it.kind === 'H' ? '#ff80ab' : '#69f0ae', 0.6);
+    spr(ctx, SP.get('item' + it.kind), it.x, it.y + Math.sin(it.t * 0.15) * 2);
   };
 
   D.parts = (ctx, parts) => {
@@ -227,8 +336,18 @@ G.draw = {};
       } else if (p.kind === 'ring') {
         ctx.globalAlpha = a;
         pxRing(ctx, p.x, p.y, p.r, p.color);
+      } else if (p.kind === 'guns') {                      // T-대형 총: 비행기 앞에 총 7개
+        const o = p.owner, x0 = o ? o.x : p.x, y0 = o ? o.y : p.y;
+        for (let i = 0; i < 7; i++) {
+          const x = Math.round(x0 + (i - 3) * 22), y = Math.round(y0 - 16 + Math.abs(i - 3) * 6);
+          ctx.fillStyle = '#141423'; ctx.fillRect(x - 5, y - 18, 10, 22);
+          ctx.fillStyle = p.color; ctx.fillRect(x - 3, y - 6, 6, 9);
+          ctx.fillStyle = '#e0e0e0'; ctx.fillRect(x - 2, y - 16, 4, 10);
+          if (p.life % 8 > 4) { ctx.fillStyle = '#fff59d'; ctx.fillRect(x - 3, y - 24, 6, 6); }
+        }
       } else if (p.kind === 'flash') {
         ctx.globalAlpha = 1;
+        glow(ctx, p.x, p.y, p.R * 2.2 * a + 10, '#ffb74d', a);
         const r = snap(p.R * a);
         ctx.fillStyle = a > 0.6 ? '#fff' : '#ffeb3b';
         ctx.fillRect(snap(p.x) - r, snap(p.y) - r / 2, r * 2, r);
@@ -248,6 +367,44 @@ G.draw = {};
 
   // ----- 비장의 무기 (폭탄) 애니메이션 — 비행기마다 다름 -----
   D.BOMB = {
+    // T-대형 자동 총: 화면 아래 총 8개 + 번쩍이는 총구
+    autoGuns(ctx, b, k) {
+      const { W, H } = G.CFG, c = b.color || '#b388ff';
+      const up = Math.min(1, k / 12) * Math.min(1, b.time / 12);
+      for (let i = 0; i < 8; i++) {
+        const x = 30 + i * 60, y = Math.round(H - 30 + (1 - up) * 50);
+        ctx.fillStyle = '#141423'; ctx.fillRect(x - 10, y - 4, 20, 22); ctx.fillRect(x - 4, y - 20, 8, 18);
+        ctx.fillStyle = c; ctx.fillRect(x - 8, y - 2, 16, 18);
+        ctx.fillStyle = '#e0e0e0'; ctx.fillRect(x - 2, y - 18, 4, 16);
+        if (k % 3 === 0) { glow(ctx, x, y - 22, 20, '#ffffff', 0.9); ctx.fillStyle = '#fff59d'; ctx.fillRect(x - 4, y - 28, 8, 8); }
+      }
+      ctx.fillStyle = c; ctx.globalAlpha = 0.08; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+    },
+    // T-AI 드론: 작은 드론들이 적에게 날아가 레이저로 처치
+    aiDrones(ctx, b, k) {
+      const c = b.color || '#b388ff';
+      if (!b.drones) return;
+      for (const d of b.drones) {
+        if (d.zap && d.t) {                                  // 공격 레이저
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.t.x, d.t.y); ctx.stroke();
+          ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.stroke();
+        }
+        glow(ctx, d.x, d.y, 18, c, 0.8);
+        const x = snap(d.x), y = snap(d.y);
+        ctx.fillStyle = '#141423'; ctx.fillRect(x - 8, y - 4, 16, 8); ctx.fillRect(x - 10, y - 6, 4, 2); ctx.fillRect(x + 6, y - 6, 4, 2);
+        ctx.fillStyle = c; ctx.fillRect(x - 6, y - 2, 12, 4);
+        ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 1, 2, 2);
+        ctx.fillStyle = (k >> 1) % 2 ? '#fff' : c; ctx.fillRect(x - 12, y - 6, 4, 1); ctx.fillRect(x + 8, y - 6, 4, 1);   // 프로펠러
+      }
+    },
+    // T-스트라이크: 내 색깔 큰 빛 고리 + 화면 번쩍
+    tstrike(ctx, b, k) {
+      const { W, H } = G.CFG, c = b.color || '#b388ff';
+      const R = k * 14;
+      glow(ctx, b.x, b.y, Math.min(600, R * 1.4 + 60), c, Math.max(0, 0.9 - k / 70));
+      for (let i = 0; i < 3; i++) if (R - i * 60 > 0) pxRing(ctx, b.x, b.y, R - i * 60, i ? '#ffffff' : c, 6);
+      ctx.fillStyle = c; ctx.globalAlpha = Math.max(0, 0.25 - k / 300); ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+    },
     // 스톰 레인: 하늘에서 미사일 비
     storm(ctx, b, k) {
       const { W, H } = G.CFG;
@@ -305,6 +462,48 @@ G.draw = {};
       }
       spr(ctx, SP.get('plane_phoenix'), W / 2, y, 10);
     },
+    // 벌떼 드론: 작은 드론들이 화면을 빙글빙글 돌며 공격
+    drones(ctx, b, k) {
+      const { W, H } = G.CFG;
+      for (let i = 0; i < 16; i++) {
+        const a = k * 0.06 + i * 0.4, R = 60 + (i % 4) * 50 + k;
+        const x = W / 2 + Math.cos(a) * R * 0.9, y = H * 0.45 + Math.sin(a * 1.3) * R * 0.7;
+        glow(ctx, x, y, 14, '#ffee58', 0.8);
+        ctx.fillStyle = '#141423'; ctx.fillRect(snap(x) - 6, snap(y) - 4, 12, 8);
+        ctx.fillStyle = '#ffee58'; ctx.fillRect(snap(x) - 4, snap(y) - 2, 8, 4);
+        ctx.fillStyle = '#fff'; ctx.fillRect(snap(x) - 8, snap(y) - 6, 4, 2); ctx.fillRect(snap(x) + 4, snap(y) - 6, 4, 2);
+      }
+    },
+    // 융단 폭격: 폭격기 그림자 + 아래로 내려가는 폭발 줄 (폭발은 player.js)
+    carpet(ctx, b, k) {
+      const { W, H } = G.CFG, y = (k / b.max) * H;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      for (let x = 40; x < W; x += 80) spr(ctx, SP.get('plane_titan'), x, y - 60, 3);
+      ctx.fillStyle = `rgba(255,140,0,${0.25 * (1 - k / b.max)})`; ctx.fillRect(0, 0, W, y);
+    },
+    // 블랙홀: 가운데 검은 구멍이 모든 걸 빨아들임
+    blackhole(ctx, b, k) {
+      const { W, H } = G.CFG, cx = W / 2, cy = H * 0.4, R = Math.min(70, k * 3) * (b.time < 20 ? b.time / 20 : 1);
+      ctx.fillStyle = `rgba(30,0,60,${0.35 * (b.time / b.max)})`; ctx.fillRect(0, 0, W, H);
+      glow(ctx, cx, cy, R * 3, '#b388ff', 0.9);
+      for (let i = 0; i < 40; i++) {                        // 빨려 들어가는 점
+        const a = i * 0.6 + k * 0.15, d = ((i * 37 + k * 6) % 240) + R;
+        ctx.fillStyle = i % 3 ? '#d1c4e9' : '#ffffff';
+        ctx.fillRect(snap(cx + Math.cos(a) * d), snap(cy + Math.sin(a) * d), 4, 4);
+      }
+      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+      pxRing(ctx, cx, cy, R + 4, '#b388ff', 4);
+    },
+    // 오로라 커튼: 무지개 빛 커튼이 출렁이며 내려옴
+    aurora(ctx, b, k) {
+      const { W, H } = G.CFG;
+      for (let x = 0; x < W; x += 8) {
+        const h = H * Math.min(1, k / 40) * (0.6 + 0.4 * Math.sin(x * 0.03 + k * 0.15));
+        ctx.fillStyle = `hsla(${(x * 0.8 + k * 6) % 360},100%,65%,0.35)`;
+        ctx.fillRect(x, 0, 8, h);
+      }
+      glow(ctx, W / 2, H * 0.3, 300, '#64ffda', 0.4 * (b.time / b.max));
+    },
     // 더블 스트라이크 (합체): 두 비행기에서 무지개 빛기둥
     combo(ctx, b, k, game) {
       const { W, H } = G.CFG;
@@ -338,6 +537,7 @@ G.draw = {};
     for (const b of game.pBullets) D.pBullet(ctx, b, frame);
     for (const p of game.players) D.player(ctx, p, frame);
     for (const it of game.items) D.item(ctx, it);
+    D.eBulletGlow(ctx, game.eBullets);
     for (const b of game.eBullets) D.eBullet(ctx, b);
     if (game.bomb.time > 0) D.BOMB[game.bomb.kind](ctx, game.bomb, game.bomb.max - game.bomb.time, game);
     D.parts(ctx, game.parts);

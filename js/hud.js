@@ -1,58 +1,129 @@
-// ===== 화면 글씨 (점수판, 타이틀, 선택, 대화, 일시정지, 게임 오버, 이름 넣기) =====
+// ===== 화면 글씨 · 점수판 (게임 중, 타이틀, 선택, 대화, 일시정지, 게임 오버, 이름 넣기) =====
+// 디자인 도구(둥근 카드 · 버튼 · 클릭)는 ui.js
 G.hud = {};
 
 (function () {
   const H = G.hud;
-  const FONT = '"Malgun Gothic", "맑은 고딕", sans-serif';
-  const font = (px, bold = true) => `${bold ? 'bold ' : ''}${px}px ${FONT}`;
+  const UI = G.ui;
 
-  function text(ctx, str, x, y, px, color = '#fff', align = 'center') {
-    ctx.font = font(px);
+  // 글씨 (테두리 있음 — 게임 화면 위에서도 잘 보이게)
+  function text(ctx, str, x, y, px, color = '#fff', align = 'center', weight = '800') {
+    ctx.font = `${weight} ${px}px ${UI.FONT}`;
     ctx.textAlign = align;
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+    ctx.textBaseline = 'alphabetic';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(3, px * 0.18);
+    ctx.strokeStyle = 'rgba(0,0,10,0.75)';
     ctx.strokeText(str, x, y);
     ctx.fillStyle = color;
     ctx.fillText(str, x, y);
   }
   H.text = text;
 
+  // 빛나는 큰 글씨
+  function glowText(ctx, str, x, y, px, color, blur = 20) {
+    ctx.save();
+    ctx.shadowColor = color; ctx.shadowBlur = blur;
+    text(ctx, str, x, y, px, color);
+    ctx.restore();
+    UI.text(ctx, str, x, y, px, color, 'center', '800');
+  }
+
   const pad = (n) => String(Math.floor(n)).padStart(8, '0');
   const blink = (f, speed = 30) => Math.floor(f / speed) % 2 === 0;
   const keyName = { 1: { give: 'L' }, 2: { give: '숫자3' } };
+  const pColor = { 1: '#b388ff', 2: '#69f0ae' };
+
+  // 체력 칸 (둥근 칸)
+  function hpCells(ctx, x, y, p, alignRight, frame) {
+    const n = p.maxHp, w = Math.min(16, Math.floor(110 / n) - 3), gap = 3;
+    const total = n * (w + gap) - gap, x0 = alignRight ? x - total : x;
+    const low = p.hp <= 1;
+    for (let i = 0; i < n; i++) {
+      const cx = x0 + i * (w + gap), on = i < p.hp;
+      UI.rr(ctx, cx, y, w, 9, 3);
+      if (on) {
+        ctx.save();
+        const c = low ? (blink(frame, 8) ? '#ff5252' : '#ff8a80') : p.hp <= n / 2 ? '#ffca28' : '#69f0ae';
+        ctx.shadowColor = c; ctx.shadowBlur = 8; ctx.fillStyle = c; ctx.fill();
+        ctx.restore();
+      } else { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill(); }
+    }
+  }
 
   // ----- 게임 중 점수판 -----
   H.play = (ctx, game, frame) => {
     const { W, H: HH } = G.CFG;
-    text(ctx, 'SCORE ' + pad(game.score), 10, 24, 16, '#fff', 'left');
-    text(ctx, 'HI ' + pad(Math.max(G.hiscore, game.score)), W - 10, 24, 16, '#ffd54f', 'right');
 
-    // 플레이어 정보 (1P 왼쪽 아래, 2P 오른쪽 아래)
+    // 위: 점수 (유리 바)
+    const tg = ctx.createLinearGradient(0, 0, 0, 44);
+    tg.addColorStop(0, 'rgba(8,10,30,0.75)'); tg.addColorStop(1, 'rgba(8,10,30,0)');
+    ctx.fillStyle = tg; ctx.fillRect(0, 0, W, 44);
+    UI.text(ctx, 'SCORE', 12, 15, 9, 'rgba(255,255,255,0.55)', 'left', '700');
+    text(ctx, pad(game.score), 12, 33, 17, '#fff', 'left');
+    UI.text(ctx, 'HI', W - 12, 15, 9, 'rgba(255,213,79,0.7)', 'right', '700');
+    text(ctx, pad(Math.max(G.hiscore, game.score)), W - 12, 33, 17, '#ffd54f', 'right');
+    const S = G.STAGES[game.stage];
+    if (S) UI.text(ctx, S.name, W / 2, 15, 9, 'rgba(255,255,255,0.45)', 'center', '700');
+
+    // 아래: 플레이어 카드 (1P 왼쪽, 2P 오른쪽)
     for (const p of game.players) {
-      const left = p.n === 1;
-      const x = left ? 10 : W - 10, al = left ? 'left' : 'right';
+      const left = p.n === 1, cw = 170, ch = 66;
+      const x = left ? 8 : W - 8 - cw, y = HH - ch - 6;
       const mate = game.players.find((q) => q !== p);
+      // 비행기가 카드 근처에 오면 카드를 흐리게 (안 가리게)
+      const near = game.players.some((q) => q.alive && q.x > x - 20 && q.x < x + cw + 20 && q.y > y - 30);
+      const fade = near ? 0.3 : 1;
+      ctx.save(); ctx.globalAlpha = fade;
+      UI.card(ctx, x, y, cw, ch, { r: 14, top: 'rgba(16,20,48,0.72)', bottom: 'rgba(8,10,28,0.8)' });
+      UI.rr(ctx, x, y + 10, 3, ch - 20, 1.5); ctx.fillStyle = pColor[p.n]; ctx.fill();   // 색 줄
+      const lx = x + 12, rx = x + cw - 10;
       if (p.out) {
-        text(ctx, p.n + 'P GAME OVER', x, HH - 32, 13, '#888', al);
-        if (mate && !mate.out && mate.lives >= 2) {
-          if (blink(frame, 20)) text(ctx, `${mate.n}P가 ${keyName[mate.n].give} 누르면 부활!`, x, HH - 14, 12, '#69f0ae', al);
+        UI.text(ctx, p.n + 'P GAME OVER', lx, y + 28, 13, '#888', 'left', '800');
+        ctx.restore();
+        if (mate && !mate.out && mate.lives >= 2 && blink(frame, 20)) {
+          text(ctx, `${mate.n}P가 ${keyName[mate.n].give} = 부활!`, lx, y + 50, 12, '#69f0ae', 'left', '700');
         }
         continue;
       }
-      text(ctx, `${p.n}P ${p.plane.name}  ♥${p.lives}`, x, HH - 50, 13, p.plane.color, al);
-      text(ctx, 'B ' + '●'.repeat(p.bombs) + '○'.repeat(G.CFG.BOMB_MAX - p.bombs), x, HH - 32, 13, '#b9f6ca', al);
-      text(ctx, 'P ' + '■'.repeat(p.power) + '□'.repeat(G.CFG.POWER_MAX - p.power), x, HH - 14, 13, '#ff8a80', al);
-      if (mate && mate.out && p.lives >= 2) text(ctx, `${keyName[p.n].give} = ${mate.n}P에게 목숨 주기`, x, HH - 68, 12, '#69f0ae', al);
+      UI.text(ctx, p.n + 'P', lx, y + 20, 13, pColor[p.n], 'left', '800');
+      UI.text(ctx, p.plane.name, lx + 26, y + 20, 11, 'rgba(255,255,255,0.7)', 'left', '600');
+      UI.text(ctx, '♥ ' + p.lives, rx, y + 20, 13, '#ff80ab', 'right', '800');
+      // 체력
+      UI.text(ctx, 'HP', lx, y + 38, 9, 'rgba(255,255,255,0.5)', 'left', '700');
+      hpCells(ctx, lx + 20, y + 30, p, false, frame);
+      // 폭탄 · 파워
+      UI.text(ctx, 'B', lx, y + 58, 9, 'rgba(255,255,255,0.5)', 'left', '700');
+      for (let i = 0; i < G.CFG.BOMB_MAX; i++) {
+        ctx.beginPath(); ctx.arc(lx + 24 + i * 11, y + 55, 4, 0, Math.PI * 2);
+        ctx.fillStyle = i < p.bombs ? '#69f0ae' : 'rgba(255,255,255,0.12)'; ctx.fill();
+      }
+      UI.text(ctx, 'P', lx + 84, y + 58, 9, 'rgba(255,255,255,0.5)', 'left', '700');
+      for (let i = 0; i < G.CFG.POWER_MAX; i++) {
+        UI.rr(ctx, lx + 96 + i * 13, y + 51, 10, 8, 2);
+        ctx.fillStyle = i < p.power ? '#ff8a65' : 'rgba(255,255,255,0.12)'; ctx.fill();
+      }
+      ctx.restore();
+      if (mate && mate.out && p.lives >= 2) text(ctx, `${keyName[p.n].give} = ${mate.n}P에게 목숨 주기`, left ? x : x + cw, y - 8, 11, '#69f0ae', left ? 'left' : 'right', '700');
+      if (p.hurtT > 0) {                                                   // 맞으면 화면 가장자리 빨갛게
+        ctx.fillStyle = `rgba(255,23,68,${p.hurtT / 60})`;
+        ctx.fillRect(0, 0, W, 6); ctx.fillRect(0, HH - 6, W, 6); ctx.fillRect(0, 0, 6, HH); ctx.fillRect(W - 6, 0, 6, HH);
+      }
     }
 
-    // 보스 체력
+    // 보스 체력 (빛나는 막대)
     const b = game.boss;
     if (b && b.phase > 0 && b.phase < 4) {
-      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(40, 36, W - 80, 10);
-      ctx.fillStyle = b.phase >= 2 ? '#ff5252' : '#ffca28';
-      ctx.fillRect(40, 36, (W - 80) * (b.hp / b.maxHp), 10);
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(40, 36, W - 80, 10);
-      text(ctx, b.def.name + (b.phase >= 2 ? ' (변신!)' : ''), W / 2, 62, 12);
+      const bx = 50, bw = W - 100, by = 50;
+      UI.rr(ctx, bx, by, bw, 10, 5); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fill();
+      const v = Math.max(0, b.hp / b.maxHp);
+      ctx.save();
+      const c1 = b.phase >= 2 ? '#ff1744' : '#ffca28', c2 = b.phase >= 2 ? '#ff80ab' : '#ff7043';
+      const gr = ctx.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+      ctx.shadowColor = c1; ctx.shadowBlur = 12;
+      UI.rr(ctx, bx, by, Math.max(10, bw * v), 10, 5); ctx.fillStyle = gr; ctx.fill();
+      ctx.restore();
+      text(ctx, b.def.name + (b.phase >= 2 ? '  ·  변신!' : ''), W / 2, by + 28, 12, '#fff', 'center', '700');
     }
 
     // 비장의 무기 이름 (처음 1초 남짓)
@@ -60,7 +131,7 @@ G.hud = {};
     if (bm.time > 0 && bm.max - bm.time < 70) {
       const k = bm.max - bm.time, s = Math.min(1, k / 8);
       const color = bm.combo ? `hsl(${(k * 15) % 360},100%,70%)` : '#fff';
-      text(ctx, bm.name + '!', W / 2, HH * 0.42, Math.round(20 + s * (bm.combo ? 22 : 16)), color);
+      glowText(ctx, bm.name + '!', W / 2, HH * 0.42, Math.round(20 + s * (bm.combo ? 22 : 16)), color, 24);
       if (bm.combo) text(ctx, '합체 비장의 무기', W / 2, HH * 0.42 + 30, 14, '#fff59d');
     }
 
@@ -68,17 +139,25 @@ G.hud = {};
     const bn = game.banner;
     if (bn && bn.t > 0) {
       const warn = bn.text === 'WARNING';
-      if (!warn || blink(frame, 15)) text(ctx, bn.text, W / 2, HH / 2 - 20, 40, warn ? '#ff1744' : '#fff');
-      if (bn.sub) text(ctx, bn.sub, W / 2, HH / 2 + 16, 18, '#ddd');
+      const a = Math.min(1, bn.t / 20);
+      ctx.save(); ctx.globalAlpha = a;
+      if (warn) {                                                       // 경고 띠
+        ctx.fillStyle = 'rgba(255,23,68,0.18)'; ctx.fillRect(0, HH / 2 - 70, W, 110);
+        ctx.fillStyle = '#ff1744';
+        for (let x = -40 + (frame * 2) % 40; x < W; x += 40) { ctx.fillRect(x, HH / 2 - 70, 20, 4); ctx.fillRect(x, HH / 2 + 36, 20, 4); }
+      }
+      if (!warn || blink(frame, 15)) glowText(ctx, bn.text, W / 2, HH / 2 - 14, 40, warn ? '#ff1744' : '#ffffff', 26);
+      if (bn.sub) text(ctx, bn.sub, W / 2, HH / 2 + 18, 16, 'rgba(255,255,255,0.85)', 'center', '700');
+      ctx.restore();
     }
 
     if (game.dialog) H.dialog(ctx, game.dialog, frame);
-    if (G.sfx.muted) text(ctx, '소리 끔 (M)', W / 2, 24, 11, '#aaa');
+    if (G.sfx.muted) UI.text(ctx, '🔇 소리 끔 (M)', W / 2, 32, 11, '#aaa', 'center', '600');
   };
 
   // ----- 대화창 -----
   function wrap(ctx, str, maxW) {
-    ctx.font = font(15, false);
+    ctx.font = `500 15px ${UI.FONT}`;
     const lines = [];
     let cur = '';
     for (const ch of str) {
@@ -93,142 +172,219 @@ G.hud = {};
     const { W, H: HH } = G.CFG;
     const [who, line] = d.lines[d.i];
     const c = G.CAST[who];
-    const y0 = HH - 230;
-    ctx.fillStyle = 'rgba(0,0,20,0.82)';
-    ctx.fillRect(12, y0, W - 24, 140);
-    ctx.strokeStyle = c.color; ctx.lineWidth = 2;
-    ctx.strokeRect(12, y0, W - 24, 140);
+    const y0 = HH - 240;
+    UI.card(ctx, 12, y0, W - 24, 140, { r: 18, glow: c.color + '88', top: 'rgba(14,18,44,0.92)', bottom: 'rgba(6,8,24,0.95)' });
     // 얼굴 (픽셀 아트 16x16 → 4배)
-    ctx.fillStyle = '#141423'; ctx.fillRect(22, y0 + 12, 68, 68);
-    ctx.fillStyle = c.color; ctx.fillRect(24, y0 + 14, 64, 64);
-    G.draw.spr(ctx, G.SPR.get('faces')[who], 56, y0 + 46, 4);
-    text(ctx, c.tag, 56, y0 + 98, 10, '#aaa');
-    text(ctx, c.name, 102, y0 + 32, 16, c.color, 'left');
-    ctx.fillStyle = '#fff';
-    ctx.textAlign = 'left';
+    UI.rr(ctx, 24, y0 + 14, 68, 68, 14); ctx.fillStyle = c.color; ctx.fill();
+    ctx.save(); UI.rr(ctx, 24, y0 + 14, 68, 68, 14); ctx.clip();
+    G.draw.spr(ctx, G.SPR.get('faces')[who], 58, y0 + 48, 4);
+    ctx.restore();
+    UI.text(ctx, c.tag, 58, y0 + 100, 10, 'rgba(255,255,255,0.5)', 'center', '600');
+    UI.text(ctx, c.name, 106, y0 + 34, 16, c.color, 'left', '800');
     const shown = line.slice(0, Math.floor(d.shown));
-    wrap(ctx, shown, W - 140).forEach((l, i) => ctx.fillText(l, 102, y0 + 60 + i * 22));
-    if (d.shown >= line.length && blink(frame, 20)) text(ctx, '▼ 총 버튼', W - 30, y0 + 128, 11, '#ccc', 'right');
-    text(ctx, 'Esc = 건너뛰기', 30, y0 + 128, 10, '#777', 'left');
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
+    wrap(ctx, shown, W - 146).forEach((l, i) => ctx.fillText(l, 106, y0 + 62 + i * 22));
+    if (d.shown >= line.length && blink(frame, 20)) UI.text(ctx, '▼ 총 버튼', W - 30, y0 + 128, 11, '#ccc', 'right', '600');
+    UI.text(ctx, 'Esc = 건너뛰기', 30, y0 + 128, 10, 'rgba(255,255,255,0.4)', 'left', '500');
   };
 
-  // ----- 타이틀 (조작 설명 ↔ 랭킹 번갈아) -----
-  H.title = (ctx, frame, page) => {
+  // ----- 랭킹 목록 (타이틀 · 홈에서 같이 씀) -----
+  H.rankList = (ctx, y0) => {
     const { W } = G.CFG;
-    text(ctx, '2026', W / 2, 170, 90, '#ffd54f');
-    text(ctx, '2인 협동 비행 슈팅', W / 2, 215, 20, '#fff');
-    if (blink(frame)) text(ctx, '총 버튼 = 시작!', W / 2, 290, 22, '#fff');
-    text(ctx, '1P : J        2P : 숫자패드 1  ( 또는 . )', W / 2, 322, 15, '#ccc');
-    G.draw.plane(ctx, 120 + Math.sin(frame * 0.03) * 10, 250, G.PLANES[0], 0, 1.2);
-    G.draw.plane(ctx, 360 + Math.sin(frame * 0.03 + 2) * 10, 250, G.PLANES[2], 0, 1.2);
+    const list = G.rank.list();
+    if (!list.length) { UI.text(ctx, '아직 기록이 없어요', W / 2, y0 + 60, 15, 'rgba(255,255,255,0.5)', 'center', '600'); return; }
+    const medal = ['#ffd54f', '#cfd8dc', '#ffab91'];
+    list.forEach((r, i) => {
+      const y = y0 + i * 44;
+      UI.card(ctx, 36, y, W - 72, 38, { r: 12, active: i === 0 });
+      if (i < 3) { ctx.beginPath(); ctx.arc(62, y + 19, 11, 0, Math.PI * 2); ctx.fillStyle = medal[i]; ctx.fill(); }
+      UI.text(ctx, String(i + 1), 62, y + 24, 13, i < 3 ? '#1a1a2e' : 'rgba(255,255,255,0.6)', 'center', '800');
+      UI.text(ctx, r.name, 86, y + 25, 16, '#fff', 'left', '800');
+      UI.text(ctx, pad(r.score), 300, y + 25, 16, i === 0 ? '#ffd54f' : '#fff', 'right', '700');
+      UI.text(ctx, 'ST' + r.stage, 314, y + 24, 11, 'rgba(255,255,255,0.5)', 'left', '600');
+      UI.text(ctx, (r.date || '').slice(5), W - 48, y + 24, 11, 'rgba(255,255,255,0.4)', 'right', '500');
+    });
+  };
 
-    if (page === 0) {
-      let y = 390;
-      const L = (s, c = '#ccc', px = 13) => { text(ctx, s, W / 2, y, px, c); y += 22; };
-      L('조작', '#90caf9', 15);
-      L('1P   이동 WASD · 총 J · 폭탄 K · 목숨 주기 L');
-      L('2P   이동 방향키 · 총 숫자1 · 폭탄 숫자2 · 목숨 주기 숫자3');
-      L('(숫자패드 없으면 2P 는  .  /  ,)', '#999', 12);
-      L('일시정지 P · 소리 M', '#ccc');
-      y += 10;
-      L('알아 두기', '#90caf9', 15);
-      L('총을 꾹 = 계속 쏨  ·  3단계부터 유도 미사일');
-      L('1.5초 안 쏘면 차지 → 총 = 차지샷');
-      L('폭탄 = 비장의 무기 (적 총알 전부 삭제!)');
-      L('둘이 거의 동시에 폭탄 = 합체 폭탄', '#ffd54f');
-    } else {
-      text(ctx, 'TOP 10', W / 2, 390, 20, '#ffd54f');
-      const list = G.rank.list();
-      if (!list.length) text(ctx, '아직 기록이 없어요', W / 2, 440, 15, '#888');
-      list.forEach((r, i) => {
-        const y = 422 + i * 26, c = i === 0 ? '#ffd54f' : i < 3 ? '#fff' : '#bbb';
-        text(ctx, String(i + 1).padStart(2, ' ') + '.', 90, y, 15, c, 'right');
-        text(ctx, r.name, 110, y, 15, c, 'left');
-        text(ctx, pad(r.score), 300, y, 15, c, 'right');
-        text(ctx, 'ST' + r.stage, 320, y, 12, '#888', 'left');
-        text(ctx, (r.date || '').slice(5), 400, y, 12, '#888', 'left');
-      });
-    }
+  // ----- 조작법 창 (타이틀에서 "조작법" 버튼) -----
+  H.help = (ctx) => {
+    const { W, H: HH } = G.CFG;
+    ctx.fillStyle = 'rgba(4,2,16,0.75)'; ctx.fillRect(0, 0, W, HH);
+    UI.anywhere(() => {});                                  // 뒤 버튼 안 눌리게
+    UI.card(ctx, 20, 70, W - 40, 580, { r: 24, glow: 'rgba(255,43,214,0.45)' });
+    UI.text(ctx, '🎮 조작법', W / 2, 112, 24, '#fff', 'center', '900');
+    // 키 표
+    const rows = [['', '1P', '2P'], ['이동', 'W A S D', '방향키'], ['총 (꾹)', 'J', '숫자1  ( . )'], ['폭탄', 'K', '숫자2  ( / )'], ['목숨 주기', 'L', '숫자3  ( , )']];
+    rows.forEach((r, i) => {
+      const y = 150 + i * 38;
+      if (i) { UI.rr(ctx, 40, y - 4, W - 80, 32, 10); ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill(); }
+      UI.text(ctx, r[0], 60, y + 17, 13, 'rgba(255,255,255,0.7)', 'left', '700');
+      UI.text(ctx, r[1], 250, y + 17, 14, i ? '#fff' : '#b388ff', 'center', '800');
+      UI.text(ctx, r[2], 370, y + 17, 14, i ? '#fff' : '#69f0ae', 'center', '800');
+    });
+    let ly = 360;
+    const L = (s, c = 'rgba(255,255,255,0.85)', px = 13, w = '500') => { UI.text(ctx, s, W / 2, ly, px, c, 'center', w); ly += 24; };
+    L('일시정지 P · 소리 M · 뒤로 Esc · 메뉴는 마우스로도 OK', 'rgba(255,255,255,0.6)', 12);
+    ly += 6;
+    L('알아 두기', UI.NEON.a, 14, '800');
+    L('총 꾹 = 계속 쏨 · P 아이템 = 무기 업 · 3단계부터 유도 미사일');
+    L('1.5초 안 쏘면 차지 → 총 = 차지샷');
+    L('폭탄 = 비장의 무기 (적 총알 전부 삭제!)');
+    L('맞으면 체력 1칸 ↓ · 다 떨어지면 목숨 -1 · H = 체력 회복');
+    L('친구 목숨이 0 이면 목숨 주기 버튼으로 살리기');
+    L('둘이 거의 동시에 폭탄 = 합체 폭탄', '#ffd54f', 13, '700');
+    UI.button(ctx, W / 2 - 80, 580, 160, 46, '닫기', () => G.input.tap(1, 'bomb'), { primary: true, px: 16 });
+  };
+
+  // ----- 타이틀 (시작 · 조작법 버튼 + TOP 10) -----
+  H.title = (ctx, frame, help) => {
+    const { W, H: HH } = G.CFG;
+    const tap = () => { G.input.tap(1, 'fire'); };
+    if (!help) UI.anywhere(tap);
+    // 로고
+    const y = 140 + Math.sin(frame * 0.04) * 4;
+    ctx.save();
+    ctx.font = `900 96px ${UI.FONT}`; ctx.textAlign = 'center';
+    // 글리치: 가끔 시안 · 핑크로 갈라짐 (지지직)
+    const gl = frame % 140 < 8 ? (frame % 4 < 2 ? 6 : -4) : 0;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(0,240,255,0.7)'; ctx.fillText('2026', W / 2 - 3 - gl, y);
+    ctx.fillStyle = 'rgba(255,43,214,0.7)'; ctx.fillText('2026', W / 2 + 3 + gl, y);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.shadowColor = '#ff2bd6'; ctx.shadowBlur = 30;
+    const gr = ctx.createLinearGradient(0, y - 80, 0, y);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, '#9ff9ff'); gr.addColorStop(1, '#ff7ae6');
+    ctx.fillStyle = gr; ctx.fillText('2026', W / 2, y);
+    if (gl) { ctx.shadowBlur = 0; ctx.fillStyle = '#0a0118'; ctx.fillRect(W / 2 - 120, y - 40 + gl * 3, 240, 4); }
+    ctx.restore();
+    UI.text(ctx, '2 P L A Y E R   C O - O P   S H O O T E R', W / 2, y + 30, 11, UI.NEON.a, 'center', '700');
+    UI.text(ctx, '2인 협동 비행 슈팅', W / 2, y + 52, 15, 'rgba(255,255,255,0.85)', 'center', '700');
+    G.draw.plane(ctx, 92 + Math.sin(frame * 0.03) * 8, 263, G.PLANES[0], 0, 1.3, 1);
+    G.draw.plane(ctx, 388 + Math.sin(frame * 0.03 + 2) * 8, 263, G.PLANES[G.PLANES.length > 1 ? 1 : 0], 0, 1.3, 2);
+
+    UI.button(ctx, W / 2 - 110, 238, 220, 50, '▶  시작하기', tap, { primary: true, px: 20 });
+    UI.button(ctx, W / 2 - 80, 300, 160, 40, '🎮  조작법', () => G.input.tap(1, 'bomb'), { px: 15, arrow: false, r: 20 });
+    UI.text(ctx, '시작 = 총 버튼 (J) · 조작법 = 폭탄 버튼 (K)', W / 2, 360, 11, 'rgba(255,255,255,0.45)', 'center', '500');
+
+    // TOP 10
+    UI.card(ctx, 28, 376, W - 56, 310, { r: 20 });
+    UI.text(ctx, 'TOP 10', W / 2, 402, 15, '#ffd54f', 'center', '800');
+    const list = G.rank.list();
+    if (!list.length) UI.text(ctx, '아직 기록이 없어요', W / 2, 460, 14, 'rgba(255,255,255,0.5)', 'center', '600');
+    list.forEach((r, i) => {
+      const yy = 412 + i * 27, c = i === 0 ? '#ffd54f' : i < 3 ? '#fff' : 'rgba(255,255,255,0.7)';
+      UI.text(ctx, (i + 1) + '.', 84, yy + 17, 13, c, 'right', '800');
+      UI.text(ctx, r.name, 96, yy + 17, 13, c, 'left', '800');
+      UI.text(ctx, pad(r.score), 300, yy + 17, 13, c, 'right', '700');
+      UI.text(ctx, 'ST' + r.stage, 314, yy + 16, 11, 'rgba(255,255,255,0.45)', 'left', '600');
+      UI.text(ctx, (r.date || '').slice(5), W - 60, yy + 16, 11, 'rgba(255,255,255,0.4)', 'right', '500');
+    });
+
+    if (help) H.help(ctx);
+    UI.text(ctx, G.PLANES.length + (G.PLANES.length > 1 ? ' PLANES · ' : ' PLANE · ') + G.STAGES.length + ' STAGES', W / 2, HH - 16, 10, 'rgba(255,255,255,0.3)', 'center', '600');
   };
 
   // ----- 비행기 선택 -----
   H.select = (ctx, sel, frame) => {
-    const { W } = G.CFG;
-    text(ctx, '비행기 선택', W / 2, 70, 30, '#fff');
+    const { W, H: HH } = G.CFG;
+    const I = G.input;
+    ctx.fillStyle = 'rgba(6,8,24,0.35)'; ctx.fillRect(0, 0, W, HH);
+    UI.button(ctx, 16, 18, 76, 36, '‹ 홈', () => I.tapSys('back'), { px: 14, arrow: false, r: 18 });
+    UI.text(ctx, '비행기 선택', W / 2, 48, 26, '#fff', 'center', '800');
     for (const n of [1, 2]) {
-      const s = sel[n], cx = n === 1 ? W * 0.27 : W * 0.73;
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.fillRect(cx - 110, 110, 220, 480);
-      text(ctx, n + 'P', cx, 145, 24, n === 1 ? '#4fc3f7' : '#ffb74d');
+      const s = sel[n], cx = n === 1 ? W * 0.26 : W * 0.74, x = cx - 112;
+      UI.card(ctx, x, 80, 224, 540, { r: 20, active: s.joined && !s.ready, glow: s.ready ? '#69f0ae88' : null });
+      UI.text(ctx, n + 'P', cx, 114, 22, pColor[n], 'center', '900');
       if (!s.joined) {
-        if (blink(frame)) text(ctx, '총 버튼으로 참가', cx, 320, 16, '#aaa');
-        text(ctx, n === 1 ? '(J)' : '(숫자1 또는 .)', cx, 345, 13, '#888');
+        if (blink(frame)) UI.text(ctx, '참가하려면', cx, 300, 15, 'rgba(255,255,255,0.6)', 'center', '600');
+        UI.text(ctx, n === 1 ? '총 버튼 (J)' : '총 버튼 (숫자1 / .)', cx, 324, 13, 'rgba(255,255,255,0.45)', 'center', '500');
+        UI.button(ctx, cx - 70, 350, 140, 46, '+ 참가', () => I.tap(n, 'fire'), { primary: true, px: 16 });
         continue;
       }
-      const pl = G.PLANES[s.plane];
-      G.draw.plane(ctx, cx, 230, pl, 0, 2.2);
-      text(ctx, '◀  ' + pl.name + '  ▶', cx, 310, 22, pl.color);
-      text(ctx, pl.desc, cx, 336, 13, '#ddd');
-      text(ctx, '속도 ' + '★'.repeat(Math.max(1, Math.round((pl.speed - 3.3) * 1.4))), cx, 360, 13, '#ccc');
-      text(ctx, '차지샷', cx, 392, 12, '#90caf9');
-      text(ctx, pl.charge.name, cx, 410, 14, '#fff');
-      text(ctx, '비장의 무기', cx, 438, 12, '#ffd54f');
-      text(ctx, pl.bomb.name, cx, 456, 14, '#fff');
-      text(ctx, pl.bomb.desc, cx, 474, 11, '#aaa');
-      if (s.ready) text(ctx, '준비 완료!', cx, 530, 22, '#69f0ae');
-      else {
-        text(ctx, '좌우로 고르기', cx, 520, 13, '#aaa');
-        text(ctx, '총 = 결정 / 폭탄 = 취소', cx, 542, 13, '#aaa');
+      const pl = G.PLANES[s.plane], col = n === 2 && pl.color2 ? pl.color2 : pl.color;
+      const g = ctx.createRadialGradient(cx, 200, 5, cx, 200, 90);
+      g.addColorStop(0, col + '55'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(x, 120, 224, 160);
+      G.draw.plane(ctx, cx, 200 + Math.sin(frame * 0.06 + n) * 3, pl, 0, 2.2, n);
+      if (!s.ready) {
+        UI.button(ctx, x + 6, 176, 36, 48, '‹', () => I.tap(n, 'left'), { px: 26, arrow: false, r: 12 });
+        UI.button(ctx, x + 182, 176, 36, 48, '›', () => I.tap(n, 'right'), { px: 26, arrow: false, r: 12 });
+      }
+      UI.text(ctx, pl.name, cx, 296, 22, col, 'center', '900');
+      UI.text(ctx, pl.desc, cx, 318, 11, 'rgba(255,255,255,0.65)', 'center', '500');
+      const up = (id) => G.save.level(pl.id, id);
+      const hp = pl.hp + G.CFG.UP_HP * up('hp');
+      UI.text(ctx, '체력 ' + hp + '칸', cx, 344, 13, '#69f0ae', 'center', '700');
+      UI.text(ctx, `강화  공${up('atk')} · 속${up('spd')} · 차${up('chg')} · 체${up('hp')}`, cx, 364, 11, 'rgba(255,255,255,0.5)', 'center', '600');
+      UI.text(ctx, '차지샷', cx, 396, 11, '#4dd0e1', 'center', '700');
+      UI.text(ctx, pl.charge.name, cx, 414, 14, '#fff', 'center', '700');
+      UI.text(ctx, '비장의 무기', cx, 442, 11, '#ffd54f', 'center', '700');
+      UI.text(ctx, pl.bomb.name, cx, 460, 14, '#fff', 'center', '700');
+      UI.text(ctx, pl.bomb.desc, cx, 478, 10, 'rgba(255,255,255,0.5)', 'center', '500');
+      if (s.ready) {
+        glowText(ctx, '준비 완료!', cx, 540, 20, '#69f0ae', 16);
+        UI.button(ctx, cx - 60, 560, 120, 40, '취소', () => I.tap(n, 'bomb'), { px: 14, arrow: false, r: 20 });
+      } else {
+        UI.button(ctx, cx - 80, 512, 160, 48, '결정', () => I.tap(n, 'fire'), { primary: true, px: 17 });
+        UI.button(ctx, cx - 60, 568, 120, 36, '나가기', () => I.tap(n, 'bomb'), { px: 13, arrow: false, r: 18 });
       }
     }
-    if (sel.countdown > 0) text(ctx, Math.ceil(sel.countdown / 60) + '초 뒤 시작!', W / 2, 640, 22, '#ffd54f');
-    text(ctx, '내 비행기만 고를 수 있어요 (상점에서 사기)', W / 2, 672, 12, '#888');
-    text(ctx, 'Esc = 홈으로', W / 2, 695, 12, '#777');
+    if (sel.countdown > 0) glowText(ctx, Math.ceil(sel.countdown / 60) + '초 뒤 출격!', W / 2, 660, 22, '#ffd54f', 16);
+    UI.text(ctx, '좌우 = 고르기 · 총 = 결정 · 폭탄 = 취소 · 내 비행기만 나와요', W / 2, HH - 18, 11, 'rgba(255,255,255,0.4)', 'center', '500');
   };
 
   H.pause = (ctx) => {
     const { W, H: HH } = G.CFG;
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, HH);
-    text(ctx, '일시정지', W / 2, HH / 2, 40);
-    text(ctx, 'P 를 누르면 계속', W / 2, HH / 2 + 40, 16, '#ccc');
-    text(ctx, 'Esc = 그만하고 홈으로 (코인은 받아요)', W / 2, HH / 2 + 70, 13, '#999');
+    ctx.fillStyle = 'rgba(4,6,20,0.6)'; ctx.fillRect(0, 0, W, HH);
+    UI.card(ctx, 70, HH / 2 - 120, W - 140, 240, { r: 24, glow: 'rgba(77,208,225,0.4)' });
+    UI.text(ctx, '일시정지', W / 2, HH / 2 - 66, 32, '#fff', 'center', '900');
+    UI.button(ctx, 110, HH / 2 - 36, W - 220, 50, '▶  계속하기 (P)', () => G.input.tapSys('pause'), { primary: true, px: 17 });
+    UI.button(ctx, 110, HH / 2 + 26, W - 220, 46, '그만하고 홈으로 (Esc)', () => G.input.tapSys('back'), { px: 14, arrow: false, r: 23 });
+    UI.text(ctx, '그만해도 코인은 받아요', W / 2, HH / 2 + 98, 11, 'rgba(255,255,255,0.45)', 'center', '500');
   };
 
   H.over = (ctx, game, frame, cleared) => {
     const { W, H: HH } = G.CFG;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, HH);
+    ctx.fillStyle = 'rgba(4,6,20,0.65)'; ctx.fillRect(0, 0, W, HH);
+    UI.card(ctx, 40, HH / 2 - 190, W - 80, 380, { r: 24, glow: cleared ? 'rgba(105,240,174,0.5)' : 'rgba(255,82,82,0.4)' });
     if (cleared) {
-      text(ctx, 'ALL CLEAR!', W / 2, HH / 2 - 90, 46, '#69f0ae');
-      text(ctx, 'TO BE CONTINUED…  다음: 사막 기지', W / 2, HH / 2 - 50, 16, '#ffd54f');
+      glowText(ctx, 'ALL CLEAR!', W / 2, HH / 2 - 128, 42, '#69f0ae', 26);
+      UI.text(ctx, '아이언 클라우드를 물리쳤다! 하늘에 평화가…', W / 2, HH / 2 - 96, 13, '#ffd54f', 'center', '700');
     } else {
-      text(ctx, 'GAME OVER', W / 2, HH / 2 - 60, 46, '#ff5252');
+      glowText(ctx, 'GAME OVER', W / 2, HH / 2 - 118, 42, '#ff5252', 22);
     }
-    text(ctx, 'SCORE ' + pad(game.score), W / 2, HH / 2, 22);
-    if (game.newHi) text(ctx, '최고 점수!', W / 2, HH / 2 + 34, 20, '#ffd54f');
-    const cy = HH / 2 + 74;
-    G.draw.spr(ctx, G.SPR.get('coin'), W / 2 - 86, cy - 6, 3);
-    text(ctx, '코인 +' + (game.coinsEarned || 0).toLocaleString(), W / 2 - 66, cy, 20, '#ffca28', 'left');
-    text(ctx, `(점수 ${Math.floor(game.score / G.CFG.COIN_SCORE_DIV)} + 메달 ${game.medals || 0} + 보스 ${(game.bosses || 0) * G.CFG.COIN_BOSS})`, W / 2, cy + 24, 11, '#aaa');
-    if (game.endT > 90 && blink(frame)) text(ctx, '총 버튼 = 다음', W / 2, HH / 2 + 140, 16, '#ccc');
+    UI.text(ctx, 'SCORE', W / 2, HH / 2 - 56, 11, 'rgba(255,255,255,0.5)', 'center', '700');
+    UI.text(ctx, pad(game.score), W / 2, HH / 2 - 26, 30, '#fff', 'center', '800');
+    if (game.newHi) glowText(ctx, '★ 최고 점수! ★', W / 2, HH / 2 + 4, 16, '#ffd54f', 12);
+    UI.text(ctx, '도달: ' + (G.STAGES[game.stage] ? G.STAGES[game.stage].name : ''), W / 2, HH / 2 + 26, 11, 'rgba(255,255,255,0.5)', 'center', '600');
+    const cy = HH / 2 + 66;
+    UI.rr(ctx, W / 2 - 110, cy - 26, 220, 40, 20); ctx.fillStyle = 'rgba(255,202,40,0.12)'; ctx.fill();
+    G.draw.spr(ctx, G.SPR.get('coin'), W / 2 - 80, cy - 6, 3);
+    UI.text(ctx, '+' + (game.coinsEarned || 0).toLocaleString(), W / 2 - 58, cy + 2, 20, '#ffca28', 'left', '800');
+    UI.text(ctx, `점수 ${Math.floor(game.score / G.CFG.COIN_SCORE_DIV)} + 메달 ${game.medals || 0} + 보스 ${(game.bosses || 0) * G.CFG.COIN_BOSS}`, W / 2, cy + 32, 11, 'rgba(255,255,255,0.5)', 'center', '500');
+    if (game.endT > 90) UI.button(ctx, W / 2 - 100, HH / 2 + 118, 200, 48, '다음 ›', () => G.input.tap(1, 'fire'), { primary: true, px: 17 });
   };
 
   // ----- 랭킹 이름 넣기 -----
   H.name = (ctx, ne, game, frame) => {
     const { W, H: HH } = G.CFG;
-    ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(0, 0, W, HH);
-    text(ctx, 'NEW RECORD!', W / 2, 180, 40, '#ffd54f');
-    text(ctx, 'SCORE ' + pad(game.score), W / 2, 225, 20);
-    text(ctx, '팀 이름을 넣어 줘 (3글자)', W / 2, 290, 16, '#ccc');
+    const I = G.input;
+    ctx.fillStyle = 'rgba(4,6,20,0.8)'; ctx.fillRect(0, 0, W, HH);
+    glowText(ctx, 'NEW RECORD!', W / 2, 160, 38, '#ffd54f', 24);
+    UI.text(ctx, 'SCORE ' + pad(game.score), W / 2, 200, 18, '#fff', 'center', '700');
+    UI.text(ctx, '팀 이름을 넣어 줘 (3글자)', W / 2, 256, 15, 'rgba(255,255,255,0.7)', 'center', '600');
     const CH = G.rank.CHARS;
     for (let i = 0; i < 3; i++) {
-      const x = W / 2 + (i - 1) * 70, on = i === ne.pos;
-      ctx.fillStyle = on ? 'rgba(255,213,79,0.25)' : 'rgba(255,255,255,0.08)';
-      ctx.fillRect(x - 28, 320, 56, 70);
-      text(ctx, CH[ne.chars[i]], x, 372, 44, on && blink(frame, 15) ? '#ffd54f' : '#fff');
-      if (on) { text(ctx, '▲', x, 312, 14, '#ffd54f'); text(ctx, '▼', x, 410, 14, '#ffd54f'); }
+      const x = W / 2 + (i - 1) * 90, on = i === ne.pos;
+      const sel = () => { ne.pos = i; };
+      UI.button(ctx, x - 26, 276, 52, 36, '▲', () => { sel(); I.tap(1, 'up'); }, { px: 14, arrow: false, r: 12 });
+      UI.card(ctx, x - 34, 320, 68, 84, { r: 16, active: on, glow: on ? 'rgba(255,213,79,0.5)' : null });
+      UI.buttons.push({ x: x - 34, y: 320, w: 68, h: 84, fn: sel });
+      UI.text(ctx, CH[ne.chars[i]], x, 378, 44, on && blink(frame, 15) ? '#ffd54f' : '#fff', 'center', '900');
+      UI.button(ctx, x - 26, 412, 52, 36, '▼', () => { sel(); I.tap(1, 'down'); }, { px: 14, arrow: false, r: 12 });
     }
-    text(ctx, '위아래 = 글자 바꾸기 · 좌우 = 칸 옮기기', W / 2, 470, 13, '#aaa');
-    text(ctx, '총 = 다음 칸 / 끝 · 폭탄 = 앞 칸', W / 2, 494, 13, '#aaa');
-    text(ctx, '1P · 2P 누구나 조작 가능', W / 2, 518, 12, '#777');
+    UI.button(ctx, W / 2 - 100, 480, 200, 50, '완료 ✓', () => { ne.pos = 2; I.tap(1, 'fire'); }, { primary: true, px: 18 });
+    UI.text(ctx, '위아래 = 글자 · 좌우 = 칸 · 총 = 다음 칸 / 끝 · 폭탄 = 앞 칸', W / 2, 566, 11, 'rgba(255,255,255,0.45)', 'center', '500');
+    UI.text(ctx, '1P · 2P 누구나 조작 가능', W / 2, 588, 11, 'rgba(255,255,255,0.35)', 'center', '500');
   };
 })();
