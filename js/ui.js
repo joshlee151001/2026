@@ -84,6 +84,9 @@ G.ui = (function () {
     if (!opt.disabled && fn) btns.push({ x, y, w, h, fn });
   }
 
+  // 그림 없이 누르는 자리만 등록 (게임 중 터치 버튼). silent = 딸깍 소리 없음
+  function zone(x, y, w, h, fn, silent) { btns.push({ x, y, w, h, fn, silent }); }
+
   // 화면 아무 데나 누르면 (예: 타이틀)
   function anywhere(fn) { btns.unshift({ x: 0, y: 0, w: G.CFG.W, h: G.CFG.H, fn }); }
 
@@ -96,17 +99,28 @@ G.ui = (function () {
     canvas.addEventListener('pointerdown', (e) => {
       if (G.sfx) G.sfx.unlock();
       const p = toGame(e); mouse.x = p.x; mouse.y = p.y;
+      let hitBtn = false;
       for (let i = btns.length - 1; i >= 0; i--) {          // 위에 그려진 버튼부터
         const b = btns[i];
-        if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) { pending = b.fn; G.sfx.play('click'); break; }
+        if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) { pending = b.fn; if (!b.silent) G.sfx.play('click'); hitBtn = true; break; }
+      }
+      // 버튼이 아니면 → 게임 중 터치 조종 (끌기 = 이동, 대고 있기 = 총)
+      if (!hitBtn && G.touch.start(e.pointerId, p.x, p.y)) {
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
       }
       e.preventDefault();
     });
+    canvas.addEventListener('pointermove', (e) => { const p = toGame(e); G.touch.move(e.pointerId, p.x, p.y); });
+    const up = (e) => G.touch.end(e.pointerId);
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('lostpointercapture', up);
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());   // 길게 눌러도 메뉴 안 뜨게
     canvas.addEventListener('pointerleave', () => { mouse.x = -1; mouse.y = -1; });
   }
 
   return {
-    FONT, NEON, rr, card, text, button, anywhere, attach, inside,
+    FONT, NEON, rr, card, text, button, zone, anywhere, attach, inside,
     begin() { btns = []; },
     take() { const f = pending; pending = null; return f; },
     _tapAt(x, y) {                                          // 테스트용: (x, y) 를 누른 것처럼

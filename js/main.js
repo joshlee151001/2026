@@ -321,6 +321,8 @@
     }
     G.music.play(pickMusic());
     G.music.pause(scene === 'play' && paused);
+    G.touch.active = scene === 'play' && !paused;        // 터치 조종은 게임 중에만
+    if (!G.touch.active) G.touch.clear();
     I.endFrame();
   }
 
@@ -339,6 +341,14 @@
     if (scene === 'over' || scene === 'ending') G.hud.over(ctx, game, frame, scene === 'ending');
     if (scene === 'name') G.hud.name(ctx, nameEntry, game, frame);
   }
+
+  // 터치: 손가락 가까운 비행기를 움직임 (2P 는 각자 자기 비행기 근처를 누르면 됨)
+  G.touch.pick = (x, y) => {
+    const ps = game ? game.players.filter((p) => !p.out) : [];
+    if (!ps.length) return 0;
+    ps.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    return ps[0].n;
+  };
 
   // 다른 창을 누르면 자동 일시정지
   G.onBlur = () => { if (scene === 'play') paused = true; };

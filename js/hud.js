@@ -151,9 +151,37 @@ G.hud = {};
       ctx.restore();
     }
 
+    if (G.touch.used && !game.dialog) touchButtons(ctx, game, frame);
     if (game.dialog) H.dialog(ctx, game.dialog, frame);
     if (G.sfx.muted) UI.text(ctx, '🔇 소리 끔 (M)', W / 2, 32, 11, '#aaa', 'center', '600');
   };
+
+  // ----- 터치 버튼 (터치로 한 번 하면 나타남): 폭탄 · 목숨 주기 · 일시정지 -----
+  function roundBtn(ctx, x, y, r, label, color, on, fn) {
+    ctx.save();
+    ctx.globalAlpha = on ? 0.9 : 0.35;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(10,6,30,0.55)'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = color; ctx.shadowColor = color; ctx.shadowBlur = on ? 14 : 0; ctx.stroke();
+    ctx.shadowBlur = 0;
+    UI.text(ctx, label, x, y + r * 0.28, Math.round(r * 0.8), '#fff', 'center', '800');
+    ctx.restore();
+    if (on) UI.zone(x - r - 6, y - r - 6, (r + 6) * 2, (r + 6) * 2, fn, true);   // 손가락은 넉넉하게
+  }
+  function touchButtons(ctx, game, frame) {
+    const { W, H: HH } = G.CFG, I = G.input;
+    roundBtn(ctx, W - 30, 76, 18, 'Ⅱ', 'rgba(255,255,255,0.7)', true, () => I.tapSys('pause'));
+    for (const p of game.players) {
+      if (p.out) continue;
+      const left = p.n === 1, x = left ? 46 : W - 46, y = HH - 116;
+      roundBtn(ctx, x, y, 30, '💣', pColor[p.n], p.alive && p.bombs > 0, () => I.tap(p.n, 'bomb'));
+      UI.text(ctx, '×' + p.bombs, x + (left ? 26 : -26), y + 30, 12, '#fff', 'center', '800');
+      const mate = game.players.find((q) => q !== p);
+      if (mate && mate.out && p.lives >= 2) {
+        roundBtn(ctx, x + (left ? 70 : -70), y + 6, 24, '❤', '#69f0ae', true, () => I.tap(p.n, 'give'));
+      }
+    }
+  }
 
   // ----- 대화창 -----
   function wrap(ctx, str, maxW) {
@@ -222,9 +250,10 @@ G.hud = {};
       UI.text(ctx, r[1], 250, y + 17, 14, i ? '#fff' : '#b388ff', 'center', '800');
       UI.text(ctx, r[2], 370, y + 17, 14, i ? '#fff' : '#69f0ae', 'center', '800');
     });
-    let ly = 360;
+    let ly = 352;
     const L = (s, c = 'rgba(255,255,255,0.85)', px = 13, w = '500') => { UI.text(ctx, s, W / 2, ly, px, c, 'center', w); ly += 24; };
     L('일시정지 P · 소리 M · 뒤로 Esc · 메뉴는 마우스로도 OK', 'rgba(255,255,255,0.6)', 12);
+    L('📱 터치: 끌기 = 이동 + 총 · 떼면 차지 · 💣 버튼 = 폭탄', '#69f0ae', 12, '700');
     ly += 6;
     L('알아 두기', UI.NEON.a, 14, '800');
     L('총 꾹 = 계속 쏨 · P 아이템 = 무기 업 · 3단계부터 유도 미사일');

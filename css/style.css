@@ -16,4 +16,8 @@ body {
   width: min(100vw, calc(100vh * 480 / 720));
   height: auto;
   background: #000;
+  touch-action: none;          /* 폰에서 끌어도 화면이 안 움직이고 확대도 안 됨 */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }

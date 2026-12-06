@@ -53,9 +53,10 @@ G.Player = class {
     if (I.p(this.n, 'up')) dy--;
     if (I.p(this.n, 'down')) dy++;
     if (dx && dy) { dx *= 0.7071; dy *= 0.7071; }     // 대각선도 같은 속도
-    this.x = G.U.clamp(this.x + dx * sp, 14, C.W - 14);
-    this.y = G.U.clamp(this.y + dy * sp, 20, C.H - 20);
-    this.tilt = dx;
+    const t = G.touch.take(this.n, sp * 2.5);          // 터치로 끈 만큼 (빠른 비행기는 더 빨리 따라옴)
+    this.x = G.U.clamp(this.x + dx * sp + t.dx, 14, C.W - 14);
+    this.y = G.U.clamp(this.y + dy * sp + t.dy, 20, C.H - 20);
+    this.tilt = dx || G.U.clamp(t.dx / sp, -1, 1);
 
     if (this.inv > 0) this.inv--;
     if (this.hurtT > 0) this.hurtT--;
