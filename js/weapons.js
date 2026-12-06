@@ -111,8 +111,71 @@ G.CHARGE = {
     for (const dx of [-36, 0, 36]) game.beams.push({ owner: p, dx, t: 0, life: 45, w: 18, dmg: 1.6 * p.dmgMul, prism: true });
     G.sfx.play('laser');
   },
+  // T-3: 복사 전투기 — 똑같은 T-3 1대가 3초 동안 AI로 같이 싸움
+  copyJet(game, p) {
+    G.addClones(game, p, 1, 180, 1);
+    G.sfx.play('extend');
+  },
 };
 
+// ----- 복사 전투기 (T-3) -----
+// 주인과 똑같은 비행기가 나와서 스스로 움직이고 쏨. 안 맞음 (무적), 시간 끝나면 사라짐
+//   mul = 총알 데미지 배율 (분신술은 9대라 조금 약하게)
+G.addClones = (game, p, count, life, mul) => {
+  if (!game.clones) game.clones = [];
+  for (let i = 0; i < count; i++) {
+    const a = count === 1 ? 0 : (i / count) * Math.PI * 2;
+    game.clones.push({
+      owner: p, x: p.x + (count === 1 ? 40 : Math.cos(a) * 50), y: p.y + (count === 1 ? 0 : Math.sin(a) * 30),
+      life, max: life, mul, cool: i * 2, target: null, retarget: 0, slot: i, count, tilt: 0,
+    });
+    G.fx.explode(game, p.x, p.y, 'small', p.color);
+  }
+};
+
+G.updateClones = (game) => {
+  if (!game.clones || !game.clones.length) return;
+  const { W, H } = G.CFG, R = G.U.rand;
+  for (const c of game.clones) {
+    const p = c.owner;
+    if (--c.life <= 0 || p.out) { c.gone = true; G.fx.explode(game, c.x, c.y, 'small', p.color); continue; }
+    // 목표 고르기 (가끔 바꿈)
+    if (--c.retarget <= 0 || !c.target || c.target.dead || (c.target.hittable && !c.target.hittable())) {
+      c.target = G.randomTarget(game); c.retarget = 50 + R(0, 40);
+    }
+    // 가고 싶은 곳: 목표 아래쪽 (없으면 주인 옆에서 대형)
+    let tx, ty;
+    if (c.target) {
+      const spread = c.count > 1 ? (c.slot - (c.count - 1) / 2) * 22 : 0;
+      tx = c.target.x + spread; ty = Math.max(c.target.y + 150, H * 0.45);
+    } else {
+      const a = c.count === 1 ? 0 : (c.slot / c.count) * Math.PI * 2 + game.st * 0.03;
+      tx = p.x + (c.count === 1 ? 44 : Math.cos(a) * 60); ty = p.y + (c.count === 1 ? 6 : Math.sin(a) * 34);
+    }
+    // 적 총알이 가까우면 피함
+    for (const b of game.eBullets) {
+      const dx = c.x - b.x, dy = c.y - b.y;
+      if (dx * dx + dy * dy < 34 * 34) { tx = c.x + dx * 3; ty = c.y + dy * 3; break; }
+    }
+    tx = G.U.clamp(tx, 14, W - 14); ty = G.U.clamp(ty, 40, H - 20);
+    const sp = p.speed * 1.1, mx = G.U.clamp((tx - c.x) * 0.15, -sp, sp), my = G.U.clamp((ty - c.y) * 0.15, -sp, sp);
+    c.x += mx; c.y += my; c.tilt = G.U.clamp(mx / sp, -1, 1);
+    // 쏘기 (주인 무기 단계 그대로)
+    if (--c.cool <= 0 && game.phase !== 'story') {
+      c.cool = c.count > 1 ? p.plane.rate * 2 : p.plane.rate;   // 분신술 9대는 천천히 (총알 너무 많아지지 않게)
+      const spd = G.CFG.P_BULLET_SPEED;
+      for (const s of p.plane.shots(p.power)) {
+        const a = G.U.deg(s.a);
+        game.pBullets.push({
+          x: c.x + s.x, y: c.y - 14 + s.y, vx: Math.sin(a) * spd, vy: -Math.cos(a) * spd,
+          a, dmg: s.dmg * p.dmgMul * c.mul, w: s.w, h: s.h, r: Math.max(4, s.w / 2 + 2),
+          owner: p.n, color: p.color, kind: p.plane.shotKind,
+        });
+      }
+    }
+  }
+  game.clones = game.clones.filter((c) => !c.gone);
+};
 G.chargeAttack = (game, p) => {
   G.CHARGE[p.plane.charge.kind](game, p);
   G.fx.text(game, p.x, p.y - 40, p.plane.charge.name + '!', '#fff59d');

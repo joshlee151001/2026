@@ -3,8 +3,8 @@
 // 마우스 · 터치: 버튼을 바로 누르면 됨 (ui.js)
 G.home = (function () {
   const MENU = [
-    { id: 'sortie', label: '출격!', desc: '비행기 고르고 바로 출발', icon: '✈' },
-    { id: 'shop', label: '비행기 상점', desc: '코인으로 새 비행기 사기 · 비교', icon: '🛒' },
+    { id: 'sortie', label: '출격!', desc: '고른 비행기로 출발 · 챕터 고르기', icon: '✈' },
+    { id: 'shop', label: '비행기', desc: '1P · 2P 비행기 고르기 · 사기 · 비교', icon: '🛒' },
     { id: 'up', label: '강화', desc: '공격력 · 속도 · 차지 · 체력 올리기', icon: '⬆' },
     { id: 'rank', label: '랭킹', desc: 'TOP 10 기록 보기', icon: '🏆' },
     { id: 'title', label: '처음 화면', desc: '타이틀로', icon: '⌂' },
@@ -27,16 +27,25 @@ G.home = (function () {
     if (m === 'sortie') return { go: 'select', player: by };
     if (m === 'title') return { go: 'title' };
     go(m); st.stat = 0;
+    if (m === 'shop' || m === 'up') st.plane = G.save.selected(by);   // 지금 고른 비행기부터 보여 줌
     if (m === 'up' && !G.save.owns(G.PLANES[st.plane].id)) st.plane = G.save.ownedIndexes()[0];
     return null;
   }
 
-  function buy() {
+  // 가진 비행기 = n P 비행기로 고르기 (다음 출격 때 이 비행기로 나감)
+  function pick(n) {
+    const p = G.PLANES[st.plane];
+    if (G.save.selected(n) === st.plane) { say(`이미 ${n}P 비행기예요`); return; }
+    G.save.select(n, st.plane);
+    say(`${n}P 비행기 = ${p.name}!`); G.sfx.play('power');
+  }
+
+  function buy(by = 1) {
     const p = G.PLANES[st.plane], price = G.save.price(p.id);
-    if (G.save.owns(p.id)) say('이미 가지고 있어요');
+    if (G.save.owns(p.id)) pick(by);
     else if (G.save.coins < price) { say(`코인이 ${(price - G.save.coins).toLocaleString()} 부족해요`); G.sfx.play('pause'); }
     else if (!st.confirm) { st.confirm = true; say('한 번 더 누르면 구매!'); G.sfx.play('select'); }
-    else { G.save.buyPlane(p.id); st.confirm = false; say(p.name + ' 구매 완료!'); G.sfx.play('extend'); }
+    else { G.save.buyPlane(p.id); G.save.select(by, st.plane); st.confirm = false; say(`${p.name} 구매 완료! ${by}P 비행기로 골랐어요`); G.sfx.play('extend'); }
   }
 
   function upgrade() {
@@ -54,6 +63,7 @@ G.home = (function () {
     st.anim++;
     if (st.msgT > 0) st.msgT--;
     if (I.pressed(['F9'])) { G.save.addCoins(5000); say('테스트용 코인 +5000'); }   // 테스트용 (README 참고)
+    if (I.pressed(['F8'])) { G.save.openAllChapters(); say('테스트용 챕터 전부 열림'); }
     const N = G.PLANES.length;
     const isBack = any(I, 'bomb') || I.sys('back');
     const fireBy = I.pp(1, 'fire') ? 1 : I.pp(2, 'fire') ? 2 : 0;
@@ -68,7 +78,7 @@ G.home = (function () {
       if (any(I, 'left')) shopMove(-1);
       if (any(I, 'right')) shopMove(1);
       if (any(I, 'up') || any(I, 'down')) { st.cmp = st.plane; go('compare'); G.sfx.play('select'); }
-      else if (fireBy) buy();
+      else if (fireBy) buy(fireBy);
       else if (isBack) back();
 
     } else if (st.page === 'compare') {
@@ -150,8 +160,13 @@ G.home = (function () {
       g.addColorStop(0, 'rgba(255,43,214,0.25)'); g.addColorStop(1, 'rgba(255,43,214,0)');
       ctx.fillStyle = g; ctx.fillRect(24, 96, W - 48, 130);
       const gap = Math.min(80, (W - 100) / Math.max(1, own.length - 1));
-      own.forEach((idx, k) => G.draw.plane(ctx, W / 2 + (k - (own.length - 1) / 2) * gap, 160 + Math.sin(frame * 0.05 + k) * 3, G.PLANES[idx], 0, own.length > 5 ? 1.1 : 1.5));
-      T(ctx, `내 비행기 ${own.length} / ${G.PLANES.length}`, W / 2, 216, 11, 'rgba(255,255,255,0.55)', 'center', '500');
+      own.forEach((idx, k) => {
+        const x = W / 2 + (k - (own.length - 1) / 2) * gap;
+        G.draw.plane(ctx, x, 160 + Math.sin(frame * 0.05 + k) * 3, G.PLANES[idx], 0, own.length > 5 ? 1.1 : 1.5);
+        const tags = [1, 2].filter((n) => G.save.selected(n) === idx);   // 고른 비행기 표시
+        tags.forEach((n, j) => T(ctx, n + 'P', x + (j - (tags.length - 1) / 2) * 24, 122, 11, n === 1 ? '#b388ff' : '#69f0ae', 'center', '800'));
+      });
+      T(ctx, `내 비행기 ${own.length} / ${G.PLANES.length}  ·  1P ${G.PLANES[G.save.selected(1)].name} · 2P ${G.PLANES[G.save.selected(2)].name}`, W / 2, 216, 11, 'rgba(255,255,255,0.55)', 'center', '500');
 
       MENU.forEach((m, i) => {
         const y = 248 + i * 76, primary = m.id === 'sortie';
@@ -162,7 +177,7 @@ G.home = (function () {
 
     } else if (st.page === 'shop') {
       const p = G.PLANES[st.plane], owned = G.save.owns(p.id), price = G.save.price(p.id);
-      header(ctx, '비행기 상점', `${st.plane + 1} / ${G.PLANES.length}`);
+      header(ctx, '비행기', `${st.plane + 1} / ${G.PLANES.length} · 가진 비행기는 여기서 골라요`);
       // 큰 카드
       UI.card(ctx, 40, 92, W - 80, 220, { r: 22, glow: p.color + '66' });
       const g = ctx.createRadialGradient(W / 2, 200, 5, W / 2, 200, 140);
@@ -173,8 +188,11 @@ G.home = (function () {
         UI.rr(ctx, W / 2 - 40, 104, 80, 24, 12); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fill();
         T(ctx, '🔒 잠김', W / 2, 121, 12, '#fff', 'center', '600');
       } else {
-        UI.rr(ctx, W / 2 - 40, 104, 80, 24, 12); ctx.fillStyle = 'rgba(105,240,174,0.2)'; ctx.fill();
-        T(ctx, '✓ 보유', W / 2, 121, 12, '#69f0ae', 'center', '600');
+        const who = [1, 2].filter((n) => G.save.selected(n) === st.plane).map((n) => n + 'P').join(' · ');
+        const lab = who ? '✓ ' + who + ' 사용 중' : '✓ 보유';
+        const bw = who ? 130 : 80;
+        UI.rr(ctx, W / 2 - bw / 2, 104, bw, 24, 12); ctx.fillStyle = 'rgba(105,240,174,0.2)'; ctx.fill();
+        T(ctx, lab, W / 2, 121, 12, '#69f0ae', 'center', '600');
       }
       UI.button(ctx, 8, 176, 44, 56, '‹', () => shopMove(-1), { px: 30, arrow: false, r: 14 });
       UI.button(ctx, W - 52, 176, 44, 56, '›', () => shopMove(1), { px: 30, arrow: false, r: 14 });
@@ -193,14 +211,20 @@ G.home = (function () {
       T(ctx, '비장의 무기', 60, 516, 11, '#ffd54f', 'left', '600');
       T(ctx, p.bomb.name + ' — ' + p.bomb.desc, 132, 516, 12, '#fff', 'left', '600');
 
-      if (owned) UI.button(ctx, 80, 548, W - 160, 52, '보유 중', null, { disabled: true, r: 26 });
-      else {
+      if (owned) {
+        for (const n of [1, 2]) {                         // 1P · 2P 각각 고르기
+          const on = G.save.selected(n) === st.plane, col = n === 1 ? '#b388ff' : '#69f0ae';
+          const x = n === 1 ? 52 : W / 2 + 6;
+          if (on) UI.button(ctx, x, 548, W / 2 - 58, 52, `✓ ${n}P 사용 중`, null, { disabled: true, r: 26, px: 16 });
+          else UI.button(ctx, x, 548, W / 2 - 58, 52, `${n}P 고르기`, () => pick(n), { primary: true, color: col, color2: n === 1 ? '#7c4dff' : '#00c853', px: 17 });
+        }
+      } else {
         const can = G.save.coins >= price;
-        UI.button(ctx, 80, 548, W - 160, 52, (st.confirm ? '정말 살까요? ' : '구매  ') + '🪙 ' + price.toLocaleString(), buy,
+        UI.button(ctx, 80, 548, W - 160, 52, (st.confirm ? '정말 살까요? ' : '구매  ') + '🪙 ' + price.toLocaleString(), () => buy(1),
           { primary: true, color: can ? '#ffb300' : '#78909c', color2: can ? '#ff6d00' : '#455a64', px: 19 });
       }
       UI.button(ctx, 80, 612, W - 160, 44, '📊  전체 비행기 비교', () => { st.cmp = st.plane; go('compare'); }, { px: 15, r: 22 });
-      T(ctx, '좌우 = 고르기 · 위아래 = 비교 · 총 = 사기 · 폭탄 = 뒤로', W / 2, H - 22, 11, 'rgba(255,255,255,0.4)', 'center', '500');
+      T(ctx, '좌우 = 넘기기 · 총 = 그 사람 비행기로 고르기 / 사기 · 위아래 = 비교', W / 2, H - 22, 11, 'rgba(255,255,255,0.4)', 'center', '500');
 
     } else if (st.page === 'compare') {
       header(ctx, '비행기 비교', '한눈에 보기 · 누르면 상점에서 보기');

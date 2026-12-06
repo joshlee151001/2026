@@ -114,7 +114,7 @@ G.Player = class {
       return;                                         // 아니면 아낌 (낭비 방지)
     }
     this.bombs--;
-    this.inv = Math.max(this.inv, C.BOMB_TIME);
+    this.inv = Math.max(this.inv, this.plane.bomb.time || C.BOMB_TIME);
     G.bombBlast(game, this);
   }
 
@@ -178,10 +178,12 @@ G.giveLife = (game, p) => {
 // 모양 · 이름은 비행기마다 다름 (planes.js 의 bomb, 그림은 draw.js)
 G.bombBlast = (game, p) => {
   const C = G.CFG;
+  const T = p.plane.bomb.time || C.BOMB_TIME;   // 비행기마다 지속 시간이 다를 수 있음 (분신술 = 3초)
   game.bomb = {
-    time: C.BOMB_TIME, max: C.BOMB_TIME, owner: p.n, x: p.x, y: p.y,
+    time: T, max: T, owner: p.n, x: p.x, y: p.y,
     kind: p.plane.bomb.kind, name: p.plane.bomb.name, combo: false, mul: 1, color: p.color,
   };
+  if (game.bomb.kind === 'clones') G.addClones(game, p, 9, T, 1);   // 분신술: T-3 9대 더 (총 10대)
   G.clearEnemyBullets(game);
   hitAll(game, C.BOMB_HIT);
   G.fx.flash(game, 1);

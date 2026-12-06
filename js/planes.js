@@ -41,6 +41,19 @@
         return o;
       },
     },
+    {
+      id: 't3', name: 'T-3', desc: '빠름 · 체력 4칸 · 복사 전투기',
+      speed: 5.4, rate: 6, hp: 4, color: '#b388ff', color2: '#69f0ae',
+      charge: { name: '복사 전투기', kind: 'copyJet', desc: '똑같은 T-3 1대가 3초 동안 AI로 같이 싸움' },
+      bomb: { name: '분신술', kind: 'clones', time: 180, desc: '3초 동안 T-3 가 10대! 9대는 AI로 싸움' },
+      shots(lv) {
+        const o = [s(-4, 0, 0, 1.9, 4, 14), s(4, 0, 0, 1.9, 4, 14)];
+        if (lv >= 2) o.push(s(-10, 4, -4, 1.7, 4, 12), s(10, 4, 4, 1.7, 4, 12));
+        if (lv >= 3) o.push(s(0, -4, 0, 2.2, 5, 16));
+        if (lv >= 4) o.push(s(-16, 8, -10, 1.6, 4, 12), s(16, 8, 10, 1.6, 4, 12));
+        return o;
+      },
+    },
   ];
 
   // 둘이 거의 동시에 폭탄 → 합체 폭탄 (최강)

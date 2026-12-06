@@ -313,53 +313,58 @@ G.hud = {};
     UI.text(ctx, G.PLANES.length + (G.PLANES.length > 1 ? ' PLANES · ' : ' PLANE · ') + G.STAGES.length + ' STAGES', W / 2, HH - 16, 10, 'rgba(255,255,255,0.3)', 'center', '600');
   };
 
-  // ----- 비행기 선택 -----
+  // ----- 출격 준비 (챕터 고르기 + 참가). 비행기는 홈 → "비행기" 에서 고른 것 -----
   H.select = (ctx, sel, frame) => {
     const { W, H: HH } = G.CFG;
     const I = G.input;
     ctx.fillStyle = 'rgba(6,8,24,0.35)'; ctx.fillRect(0, 0, W, HH);
     UI.button(ctx, 16, 18, 76, 36, '‹ 홈', () => I.tapSys('back'), { px: 14, arrow: false, r: 18 });
-    UI.text(ctx, '비행기 선택', W / 2, 48, 26, '#fff', 'center', '800');
+    UI.text(ctx, '출격 준비', W / 2, 48, 26, '#fff', 'center', '800');
+    UI.text(ctx, '챕터를 고르고 출격!', W / 2, 70, 12, 'rgba(255,255,255,0.5)', 'center', '500');
+
+    // 챕터 카드
+    G.CHAPTERS.forEach((c, i) => {
+      const y = 86 + i * 96, on = i === sel.ch, open = G.save.chapterOpen(i + 1);
+      UI.card(ctx, 24, y, W - 48, 84, { r: 18, active: on, glow: on ? 'rgba(255,43,214,0.45)' : null });
+      UI.buttons.push({ x: 24, y, w: W - 48, h: 84, fn: () => { sel.ch = i; G.sfx.play('select'); } });
+      UI.text(ctx, c.name, 46, y + 32, 20, open ? (on ? '#fff' : 'rgba(255,255,255,0.8)') : 'rgba(255,255,255,0.35)', 'left', '900');
+      UI.text(ctx, open ? c.sub : '🔒 ' + c.sub, 46, y + 54, 13, open ? UI.NEON.a : 'rgba(255,255,255,0.35)', 'left', '700');
+      const st = G.STAGES.slice(c.from, c.to + 1).map((s) => s.sub.split(' — ')[0]).join(' · ');
+      UI.text(ctx, st, 46, y + 72, 9, 'rgba(255,255,255,0.45)', 'left', '500');
+      UI.text(ctx, `STAGE ${c.from + 1}~${c.to + 1}`, W - 44, y + 54, 11, 'rgba(255,255,255,0.5)', 'right', '700');
+      if (!open) UI.text(ctx, `CHAPTER ${i} 를 깨면 열려요`, W - 44, y + 32, 11, 'rgba(255,255,255,0.45)', 'right', '600');
+      else if (G.save.chapterOpen(i + 2) ) UI.text(ctx, '✓ CLEAR', W - 44, y + 32, 12, '#69f0ae', 'right', '800');
+    });
+
+    // 1P · 2P 카드 (고른 비행기)
+    const cy = 86 + G.CHAPTERS.length * 96 + 8;
     for (const n of [1, 2]) {
-      const s = sel[n], cx = n === 1 ? W * 0.26 : W * 0.74, x = cx - 112;
-      UI.card(ctx, x, 80, 224, 540, { r: 20, active: s.joined && !s.ready, glow: s.ready ? '#69f0ae88' : null });
-      UI.text(ctx, n + 'P', cx, 114, 22, pColor[n], 'center', '900');
+      const s = sel[n], cx = n === 1 ? W * 0.26 : W * 0.74, x = cx - 108;
+      UI.card(ctx, x, cy, 216, 236, { r: 20, active: s.joined, glow: s.joined ? pColor[n] + '66' : null });
+      UI.text(ctx, n + 'P', cx, cy + 30, 20, pColor[n], 'center', '900');
       if (!s.joined) {
-        if (blink(frame)) UI.text(ctx, '참가하려면', cx, 300, 15, 'rgba(255,255,255,0.6)', 'center', '600');
-        UI.text(ctx, n === 1 ? '총 버튼 (J)' : '총 버튼 (숫자1 / .)', cx, 324, 13, 'rgba(255,255,255,0.45)', 'center', '500');
-        UI.button(ctx, cx - 70, 350, 140, 46, '+ 참가', () => I.tap(n, 'fire'), { primary: true, px: 16 });
+        if (blink(frame)) UI.text(ctx, '참가하려면', cx, cy + 100, 14, 'rgba(255,255,255,0.6)', 'center', '600');
+        UI.text(ctx, n === 1 ? '총 버튼 (J)' : '총 버튼 (숫자1 / .)', cx, cy + 122, 12, 'rgba(255,255,255,0.45)', 'center', '500');
+        UI.button(ctx, cx - 66, cy + 146, 132, 44, '+ 참가', () => I.tap(n, 'fire'), { primary: true, px: 15 });
         continue;
       }
-      const pl = G.PLANES[s.plane], col = n === 2 && pl.color2 ? pl.color2 : pl.color;
-      const g = ctx.createRadialGradient(cx, 200, 5, cx, 200, 90);
+      const pl = G.PLANES[G.save.selected(n)], col = n === 2 && pl.color2 ? pl.color2 : pl.color;
+      const g = ctx.createRadialGradient(cx, cy + 86, 5, cx, cy + 86, 70);
       g.addColorStop(0, col + '55'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g; ctx.fillRect(x, 120, 224, 160);
-      G.draw.plane(ctx, cx, 200 + Math.sin(frame * 0.06 + n) * 3, pl, 0, 2.2, n);
-      if (!s.ready) {
-        UI.button(ctx, x + 6, 176, 36, 48, '‹', () => I.tap(n, 'left'), { px: 26, arrow: false, r: 12 });
-        UI.button(ctx, x + 182, 176, 36, 48, '›', () => I.tap(n, 'right'), { px: 26, arrow: false, r: 12 });
-      }
-      UI.text(ctx, pl.name, cx, 296, 22, col, 'center', '900');
-      UI.text(ctx, pl.desc, cx, 318, 11, 'rgba(255,255,255,0.65)', 'center', '500');
-      const up = (id) => G.save.level(pl.id, id);
-      const hp = pl.hp + G.CFG.UP_HP * up('hp');
-      UI.text(ctx, '체력 ' + hp + '칸', cx, 344, 13, '#69f0ae', 'center', '700');
-      UI.text(ctx, `강화  공${up('atk')} · 속${up('spd')} · 차${up('chg')} · 체${up('hp')}`, cx, 364, 11, 'rgba(255,255,255,0.5)', 'center', '600');
-      UI.text(ctx, '차지샷', cx, 396, 11, '#4dd0e1', 'center', '700');
-      UI.text(ctx, pl.charge.name, cx, 414, 14, '#fff', 'center', '700');
-      UI.text(ctx, '비장의 무기', cx, 442, 11, '#ffd54f', 'center', '700');
-      UI.text(ctx, pl.bomb.name, cx, 460, 14, '#fff', 'center', '700');
-      UI.text(ctx, pl.bomb.desc, cx, 478, 10, 'rgba(255,255,255,0.5)', 'center', '500');
-      if (s.ready) {
-        glowText(ctx, '준비 완료!', cx, 540, 20, '#69f0ae', 16);
-        UI.button(ctx, cx - 60, 560, 120, 40, '취소', () => I.tap(n, 'bomb'), { px: 14, arrow: false, r: 20 });
-      } else {
-        UI.button(ctx, cx - 80, 512, 160, 48, '결정', () => I.tap(n, 'fire'), { primary: true, px: 17 });
-        UI.button(ctx, cx - 60, 568, 120, 36, '나가기', () => I.tap(n, 'bomb'), { px: 13, arrow: false, r: 18 });
-      }
+      ctx.fillStyle = g; ctx.fillRect(x, cy + 40, 216, 100);
+      G.draw.plane(ctx, cx, cy + 86 + Math.sin(frame * 0.06 + n) * 3, pl, 0, 2, n);
+      UI.text(ctx, pl.name, cx, cy + 152, 20, col, 'center', '900');
+      const hp = pl.hp + G.CFG.UP_HP * G.save.level(pl.id, 'hp');
+      UI.text(ctx, `체력 ${hp}칸 · ${pl.charge.name}`, cx, cy + 172, 10, 'rgba(255,255,255,0.6)', 'center', '600');
+      UI.button(ctx, cx - 50, cy + 186, 100, 34, '나가기', () => I.tap(n, 'bomb'), { px: 12, arrow: false, r: 17 });
     }
-    if (sel.countdown > 0) glowText(ctx, Math.ceil(sel.countdown / 60) + '초 뒤 출격!', W / 2, 660, 22, '#ffd54f', 16);
-    UI.text(ctx, '좌우 = 고르기 · 총 = 결정 · 폭탄 = 취소 · 내 비행기만 나와요', W / 2, HH - 18, 11, 'rgba(255,255,255,0.4)', 'center', '500');
+
+    const first = [1, 2].find((n) => sel[n].joined) || 1;
+    const open = G.save.chapterOpen(sel.ch + 1);
+    UI.button(ctx, 70, cy + 252, W - 140, 56, open ? `✈  ${G.CHAPTERS[sel.ch].name} 출격!` : '🔒 아직 잠김', () => I.tap(first, 'fire'),
+      { primary: open, disabled: !open, px: 19, r: 28 });
+    if (sel.msgT > 0) glowText(ctx, sel.msg, W / 2, cy + 330, 15, '#ffd54f', 12);
+    UI.text(ctx, '좌우·위아래 = 챕터 · 총 = 참가 / 출격 · 폭탄 = 나가기 · 비행기는 홈 → 비행기', W / 2, HH - 16, 10, 'rgba(255,255,255,0.4)', 'center', '500');
   };
 
   H.pause = (ctx) => {
@@ -378,7 +383,8 @@ G.hud = {};
     UI.card(ctx, 40, HH / 2 - 190, W - 80, 380, { r: 24, glow: cleared ? 'rgba(105,240,174,0.5)' : 'rgba(255,82,82,0.4)' });
     if (cleared) {
       glowText(ctx, 'ALL CLEAR!', W / 2, HH / 2 - 128, 42, '#69f0ae', 26);
-      UI.text(ctx, '아이언 클라우드를 물리쳤다! 하늘에 평화가…', W / 2, HH / 2 - 96, 13, '#ffd54f', 'center', '700');
+      UI.text(ctx, (G.CHAPTERS[game.chapter || 0] || G.CHAPTERS[0]).ending, W / 2, HH / 2 - 96, 13, '#ffd54f', 'center', '700');
+      if ((game.chapter || 0) + 1 < G.CHAPTERS.length) UI.text(ctx, G.CHAPTERS[(game.chapter || 0) + 1].name + ' 가 열렸어요!', W / 2, HH / 2 - 76, 12, '#69f0ae', 'center', '700');
     } else {
       glowText(ctx, 'GAME OVER', W / 2, HH / 2 - 118, 42, '#ff5252', 22);
     }

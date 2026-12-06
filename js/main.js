@@ -1,5 +1,5 @@
 // ===== 게임 진행 (화면 바꾸기, 매 프레임 업데이트, 충돌) =====
-// 화면(scene): title → home(격납고) → select → play → over / ending → name(랭킹 이름) → home
+// 화면(scene): title → home(격납고) → select(출격 준비: 챕터 · 참가) → play → over / ending → name(랭킹 이름) → home
 // 게임 안 단계(game.phase): story → stage → warning → boss → clear → story → (다음 스테이지)
 (function () {
   const C = G.CFG;
@@ -34,16 +34,18 @@
   function banner(text, sub, t) { game.banner = { text, sub, t }; }
 
   // ----- 새 게임 -----
-  function newGame(choices) {
+  function newGame(choices, ch = 0) {
+    const CH = G.CHAPTERS[ch];
     game = {
+      chapter: ch,
       players: choices.map((c) => new G.Player(c.n, c.plane)),
-      enemies: [], pBullets: [], eBullets: [], items: [], parts: [], beams: [],
+      enemies: [], pBullets: [], eBullets: [], items: [], parts: [], beams: [], clones: [],
       boss: null, bomb: { time: 0, max: 1 },
       score: 0, extIdx: 0, stage: 0, st: 0, pt: 0, evIdx: 0, events: [], phase: 'stage',
       dialog: null, scroll: 0, shake: 0, flashA: 0, banner: null, endT: 0, newHi: false,
       medals: 0, bosses: 0, coinsEarned: 0,
     };
-    startStage(0);
+    startStage(CH.from);
     scene = 'play';
     paused = false;
   }
@@ -90,7 +92,7 @@
   }
 
   function nextStage() {
-    if (game.stage + 1 < G.STAGES.length) startStage(game.stage + 1);
+    if (game.stage + 1 <= G.CHAPTERS[game.chapter].to) startStage(game.stage + 1);   // 챕터 마지막 스테이지까지
     else end(true);
   }
 
@@ -139,6 +141,7 @@
 
     for (const p of g.players) p.update(g);
     G.updateBomb(g);
+    G.updateClones(g);
     G.updateBullets(g);
     G.updateBeams(g);
     G.updateEnemies(g);
@@ -201,6 +204,7 @@
     // 코인 = 점수 ÷ 100 + 메달 수 + 보스 수 × 100 → 팀 지갑에
     game.coinsEarned = Math.floor(game.score / C.COIN_SCORE_DIV) + game.medals * C.COIN_MEDAL + game.bosses * C.COIN_BOSS;
     G.save.addCoins(game.coinsEarned);
+    if (cleared) G.save.clearChapter(game.chapter + 1);   // 다음 챕터 열림
     G.sfx.play(cleared ? 'clear' : 'over');
   }
 
@@ -235,39 +239,39 @@
     G.home.open();
   }
 
-  // ----- 비행기 선택 화면 -----
+  // ----- 출격 준비 화면 (챕터 고르기 + 2P 참가) -----
+  // 비행기는 여기서 안 고름 → 홈의 "비행기" 화면에서 고른 비행기로 나감
   function newSelect(firstPlayer) {
-    const own = G.save.ownedIndexes();
-    sel = { 1: { joined: false, plane: own[0], ready: false }, 2: { joined: false, plane: own[1 % own.length], ready: false }, countdown: 0 };
+    let ch = 0;
+    for (let c = 0; c < G.CHAPTERS.length; c++) if (G.save.chapterOpen(c + 1)) ch = c;   // 열린 것 중 마지막 챕터
+    sel = { 1: { joined: false }, 2: { joined: false }, ch, msg: '', msgT: 0 };
     sel[firstPlayer].joined = true;
     scene = 'select';
   }
 
+  function startFromSelect() {
+    const c = sel.ch;
+    if (!G.save.chapterOpen(c + 1)) { sel.msg = `CHAPTER ${c} 를 깨야 열려요`; sel.msgT = 150; G.sfx.play('pause'); return; }
+    const joined = [1, 2].filter((n) => sel[n].joined);
+    G.sfx.play('power');
+    newGame(joined.map((n) => ({ n, plane: G.save.selected(n) })), c);
+  }
+
   function updateSelect() {
-    const I = G.input, own = G.save.ownedIndexes();
-    const turn = (s, d) => { const k = own.indexOf(s.plane); s.plane = own[(k + d + own.length) % own.length]; };
+    const I = G.input, N = G.CHAPTERS.length;
+    if (sel.msgT > 0) sel.msgT--;
+    const any = (a) => I.pp(1, a) || I.pp(2, a);
+    if (any('left') || any('up')) { sel.ch = (sel.ch + N - 1) % N; G.sfx.play('select'); }
+    if (any('right') || any('down')) { sel.ch = (sel.ch + 1) % N; G.sfx.play('select'); }
     for (const n of [1, 2]) {
       const s = sel[n];
-      if (!s.joined) {
-        if (I.pp(n, 'fire')) { s.joined = true; sel.countdown = 0; G.sfx.play('select'); }
-        continue;
-      }
-      if (s.ready) {
-        if (I.pp(n, 'bomb')) { s.ready = false; sel.countdown = 0; G.sfx.play('pause'); }
-        continue;
-      }
-      if (I.pp(n, 'left')) { turn(s, -1); G.sfx.play('select'); }
-      if (I.pp(n, 'right')) { turn(s, 1); G.sfx.play('select'); }
-      if (I.pp(n, 'fire')) { s.ready = true; G.sfx.play('power'); }
-      else if (I.pp(n, 'bomb')) { s.joined = false; G.sfx.play('pause'); }
+      if (I.pp(n, 'fire')) {
+        if (!s.joined) { s.joined = true; G.sfx.play('select'); }     // 참가
+        else { startFromSelect(); return; }                              // 참가한 사람이 한 번 더 = 출격!
+      } else if (I.pp(n, 'bomb') && s.joined) { s.joined = false; G.sfx.play('pause'); }
     }
     const joined = [1, 2].filter((n) => sel[n].joined);
-    if (I.sys('back') || joined.length === 0) { toHome(); return; }
-    if (joined.every((n) => sel[n].ready)) {
-      // 2초 기다림 (그 사이 다른 사람이 참가할 수 있게)
-      if (sel.countdown === 0) sel.countdown = 120;
-      else if (--sel.countdown <= 0) newGame(joined.map((n) => ({ n, plane: sel[n].plane })));
-    }
+    if (I.sys('back') || joined.length === 0) toHome();
   }
 
   // ----- 배경 음악 고르기 -----
@@ -372,7 +376,7 @@
   window.__g = {
     get scene() { return scene; }, get game() { return game; }, get sel() { return sel; },
     get paused() { return paused; }, get titleHelp() { return titleHelp; }, get nameEntry() { return nameEntry; },
-    start: (choices) => newGame(choices),
+    start: (choices, ch) => newGame(choices, ch),
     step: (k = 1) => { for (let i = 0; i < k; i++) update(); },
     render,
     tap: (x, y) => { render(); const ok = G.ui._tapAt(x, y); update(); return ok; },   // 테스트용: 화면 (x, y) 클릭

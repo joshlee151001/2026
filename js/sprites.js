@@ -103,13 +103,19 @@ G.SPR = (function () {
     '.......k', '......kc', '......kc', '......ka', '.....kag', '.....kag', '.....kaa', '..k..kaa',
     '.kck.kaa', '.kakkaab', 'kaaaaabb', 'kaabbbaa', 'kbbk.kaa', 'kkk..kba', '.....kkk', '........',
   ];
+  PLANE_ART.t3 = [   // T-3: 뾰족한 코 + 꼬리 날개 2개
+    '.......k', '......kc', '......kc', '......kg', '......kg', '.....kca', '....kcaa', '...kcaab',
+    '..kcaabb', '.kcaabba', 'kcaabbaa', 'kkkkkkaa', '..k..kba', '.kck.kba', '.kkk.kkk', '........',
+  ];
   const PLANE_PAL2 = {   // 2P 색
+    t3: { a: '#3ddc84', b: '#17703f', c: '#dcffeb' },
     t1: { a: '#43d17a', b: '#1b7a45', c: '#d4ffe6' },
     t2: { a: '#2fc46d', b: '#14603a', c: '#c8ffe0' },
   };
   const PLANE_PAL = {
     t1: { a: '#9c6bff', b: '#5a2fb8', c: '#e8dcff' },
     t2: { a: '#8a4dff', b: '#4a1fa0', c: '#f0e6ff' },
+    t3: { a: '#a259ff', b: '#5b21b6', c: '#efe3ff' },
     stinger: { a: '#ffee58', b: '#f57f17', c: '#fffde7' },
     titan:   { a: '#90a4ae', b: '#37474f', c: '#eceff1' },
     shadow:  { a: '#7e57c2', b: '#311b92', c: '#d1c4e9' },
@@ -291,6 +297,92 @@ G.SPR = (function () {
     return c;
   }
 
+  // ===================== CHAPTER 2 보스 =====================
+  // 빙하 잠수모함 프로스트 (90 x 118 점): 세로로 긴 잠수함, 위에 얼음
+  function makeSub(main, angry) {
+    const W = 90, H = 118, cx = 45;
+    const [c, g] = canvas(W, H);
+    const dark = angry ? '#004d56' : '#263b50', light = angry ? '#b2ebf2' : '#90a4ae', ice = '#e0f7fa';
+    ell(g, cx, 59, 34, 57, K); ell(g, cx, 59, 33, 56, main); ell(g, cx + 6, 62, 24, 50, dark); ell(g, cx - 2, 58, 26, 52, main);
+    ell(g, cx - 10, 40, 6, 30, light); ell(g, cx - 9, 42, 4, 26, main);                            // 빛 반사
+    px(g, cx - 12, 30, 25, 34, K); px(g, cx - 11, 31, 23, 32, dark); px(g, cx - 11, 31, 23, 3, light);   // 조종탑
+    for (let y = 36; y < 60; y += 6) px(g, cx - 7, y, 15, 2, angry ? '#18ffff' : '#ffee58');
+    for (const sy of [14, 84]) for (const sx of [-18, 18]) { ell(g, cx + sx, sy, 5, 5, K); ell(g, cx + sx, sy, 4, 4, '#37474f'); px(g, cx + sx - 1, sy + 4, 2, 6, K); }   // 어뢰관
+    for (let i = 0; i < 9; i++) { const x = 14 + i * 7, y = 4 + (i % 3) * 3; px(g, x, y, 6, 4, ice); px(g, x, y + 4, 6, 1, '#80deea'); }   // 얼음 덩어리
+    px(g, cx - 2, H - 6, 5, 6, K); px(g, cx - 1, H - 6, 3, 5, '#80deea');                          // 뱃머리 (아래 = 앞)
+    if (angry) { ell(g, cx, 74, 7, 5, K); ell(g, cx, 74, 6, 4, '#18ffff'); px(g, cx - 1, 73, 2, 2, '#fff'); }
+    return c;
+  }
+
+  // 마그마 드릴 (82 x 86 점): 아래로 향한 거대 드릴 + 무한궤도
+  function makeDrill(main, angry) {
+    const W = 82, H = 86, cx = 41;
+    const [c, g] = canvas(W, H);
+    const dark = angry ? '#3e1500' : '#3e2723', light = angry ? '#ffcc80' : '#a1887f', lava = angry ? '#ff3d00' : '#ff9100';
+    for (const tx of [0, W - 14]) { px(g, tx, 4, 14, 52, K); px(g, tx + 1, 5, 12, 50, '#3e3e2e'); for (let y = 6; y < 54; y += 5) px(g, tx + 1, y, 12, 2, '#22221a'); }
+    px(g, 12, 2, W - 24, 52, K); px(g, 13, 3, W - 26, 50, main); px(g, 13, 3, W - 26, 3, light); px(g, 13, 46, W - 26, 6, dark);
+    for (let x = 18; x < W - 18; x += 9) px(g, x, 12, 4, 26, lava);                                 // 용암 통로
+    ell(g, cx, 26, 12, 10, K); ell(g, cx, 26, 11, 9, dark); ell(g, cx, 26, 7, 6, lava); ell(g, cx, 25, 3, 3, '#ffff8d');
+    for (let y = 0; y < 32; y++) {                                                                  // 드릴 (아래 = 앞)
+      const w = Math.round(16 * (1 - y / 32));
+      px(g, cx - w - 1, 54 + y, w * 2 + 3, 1, K);
+      if (w > 0) px(g, cx - w, 54 + y, w * 2 + 1, 1, (y % 6 < 3) ? '#b0bec5' : '#607d8b');
+    }
+    if (angry) for (let y = 8; y < 50; y += 10) { px(g, 15, y, 2, 2, '#ffea00'); px(g, W - 17, y, 2, 2, '#ffea00'); }
+    return c;
+  }
+
+  // 스텔스 폭격기 나이트윙 (112 x 46 점): 박쥐 날개 모양
+  function makeStealth(main, angry) {
+    const W = 112, H = 46, cx = 56;
+    const [c, g] = canvas(W, H);
+    const edge = angry ? '#ff2bd6' : '#00e5ff', dark = '#111a20';
+    for (let y = 0; y < H; y++) {                                                                   // 날개 (가운데가 아래로 뾰족)
+      const half = Math.round(55 * Math.min(1, (y + 6) / 24)) - Math.max(0, y - 30) * 3;
+      if (half <= 0) continue;
+      px(g, cx - half, y, half * 2 + 1, 1, K);
+      if (half > 1) px(g, cx - half + 1, y, half * 2 - 1, 1, y > 30 ? dark : main);
+    }
+    for (let x = -50; x <= 50; x += 1) { const y = Math.round(18 + Math.abs(x) * -0.05 + (Math.abs(x) % 14 < 7 ? 0 : 3)); if (Math.abs(x) > 6) px(g, cx + x, y + 10, 1, 1, edge); }   // 네온 줄
+    ell(g, cx, 18, 9, 12, K); ell(g, cx, 18, 8, 11, dark); ell(g, cx, 16, 5, 6, edge); ell(g, cx, 15, 3, 3, '#ffffff');   // 조종석
+    for (const sx of [-30, 30]) { px(g, cx + sx - 4, 2, 8, 6, K); px(g, cx + sx - 3, 3, 6, 4, '#37474f'); px(g, cx + sx - 2, 0, 4, 2, edge); }
+    for (const sx of [-40, -20, 20, 40]) { px(g, cx + sx - 1, 30, 3, 5, K); }
+    return c;
+  }
+
+  // 폭풍 비행선 볼트 (100 x 58 점): 둥근 비행선 + 번개 코일
+  function makeStormShip(main, angry) {
+    const W = 100, H = 58, cx = 50, cy = 28;
+    const [c, g] = canvas(W, H);
+    const dark = angry ? '#4a3c00' : '#263238', light = angry ? '#fff59d' : '#90a4ae', volt = angry ? '#ffea00' : '#80d8ff';
+    ell(g, cx, cy, 46, 22, K); ell(g, cx, cy, 45, 21, main); ell(g, cx, cy + 6, 40, 13, dark); ell(g, cx, cy + 2, 40, 14, main);
+    ell(g, cx, cy - 10, 30, 5, light);
+    for (const sx of [-30, 0, 30]) {                                                               // 번개 코일 3개
+      px(g, cx + sx - 4, 0, 9, 12, K); px(g, cx + sx - 3, 1, 7, 10, '#455a64');
+      for (let y = 2; y < 11; y += 3) px(g, cx + sx - 3, y, 7, 1, volt);
+    }
+    px(g, cx - 16, cy + 14, 33, 12, K); px(g, cx - 15, cy + 15, 31, 10, '#37474f');
+    for (let x = -12; x <= 12; x += 6) px(g, cx + x, cy + 18, 3, 3, volt);
+    for (const [x, y] of [[-40, 4], [-36, 7], [-38, 10], [-34, 13], [38, 4], [34, 7], [36, 10], [32, 13]]) px(g, cx + x, cy + y, 2, 2, volt);   // 번개 무늬
+    if (angry) { ell(g, cx, cy - 2, 6, 4, K); ell(g, cx, cy - 2, 5, 3, '#ffea00'); px(g, cx - 1, cy - 3, 2, 2, '#fff'); }
+    return c;
+  }
+
+  // 블랙 코어 (70 x 70 점): 아이언 코어의 진짜 본체. 검정 + 보라 눈
+  function makeBlackCore(main, angry) {
+    const W = 70, cx = 35;
+    const [c, g] = canvas(W, W);
+    const dark = '#07040f', light = angry ? '#b388ff' : '#4a3d66', eye = angry ? '#ff1744' : '#b388ff';
+    ell(g, cx, cx, 33, 33, K); ell(g, cx, cx, 32, 32, dark); ell(g, cx - 2, cx - 2, 29, 29, main);
+    ell(g, cx - 10, cx - 12, 10, 6, light); ell(g, cx - 9, cx - 11, 8, 4, main);
+    for (let a = 0; a < 12; a++) {                                    // 가시 무늬
+      const x = cx + Math.round(Math.cos(a * Math.PI / 6) * 24), y = cx + Math.round(Math.sin(a * Math.PI / 6) * 24);
+      px(g, x - 2, y - 2, 4, 4, dark); px(g, x - 1, y - 1, 2, 2, eye);
+    }
+    ell(g, cx, cx, 13, 13, K); ell(g, cx, cx, 12, 12, '#000'); ell(g, cx, cx, 9, 6, eye); ell(g, cx, cx, 3, 5, '#000'); px(g, cx - 4, cx - 3, 2, 2, '#fff');   // 세로 눈동자
+    return c;
+  }
+
   // ---------- 땅 포대 ----------
   function makeTurretBase() {
     const [c, g] = canvas(19, 19);
@@ -420,6 +512,95 @@ G.SPR = (function () {
     return c;
   }
 
+  // ===================== CHAPTER 2 배경 =====================
+  // 얼음 바다 (240 x 480 점): 짙은 바다 + 떠다니는 빙산
+  function makeIce() {
+    const r = rng(606), [c, g] = canvas(240, 480);
+    px(g, 0, 0, 240, 480, '#0d3b66');
+    for (let i = 0; i < 1500; i++) px(g, Math.floor(r() * 240), Math.floor(r() * 480), 1, 1, r() < 0.5 ? '#0b3358' : '#12497a');
+    for (let i = 0; i < 18; i++) {
+      const x = Math.floor(r() * 240), y = 20 + Math.floor(r() * 440), sz = 6 + Math.floor(r() * 16);
+      ell(g, x, y + 3, sz + 2, Math.round(sz * 0.7) + 2, '#5fa8d3');
+      ell(g, x, y, sz, Math.round(sz * 0.7), '#e3f6ff'); ell(g, x - 2, y - 2, Math.round(sz * 0.6), Math.round(sz * 0.35), '#ffffff');
+      px(g, x - Math.round(sz * 0.5), y + Math.round(sz * 0.3), sz, 1, '#a9d6ee');
+    }
+    for (let i = 0; i < 120; i++) px(g, Math.floor(r() * 236), Math.floor(r() * 478), 3, 1, '#2f6fa3');
+    return c;
+  }
+
+  // 화산 섬 (240 x 480 점): 검은 바위 + 흐르는 용암
+  function makeVolcano() {
+    const r = rng(707), [c, g] = canvas(240, 480);
+    px(g, 0, 0, 240, 480, '#2b2220');
+    for (let i = 0; i < 1600; i++) px(g, Math.floor(r() * 240), Math.floor(r() * 480), 1, 1, ['#241c1a', '#3a2e2a', '#1c1614'][Math.floor(r() * 3)]);
+    for (const x0 of [60, 170]) {                                     // 용암 강 (위아래 이어짐)
+      for (let y = 0; y < 480; y++) {
+        const x = x0 + Math.round(Math.sin(y * Math.PI * 2 / 240) * 14);
+        px(g, x - 7, y, 15, 1, '#5d1a00'); px(g, x - 5, y, 11, 1, '#ff6d00'); px(g, x - 2, y, 5, 1, '#ffd180');
+      }
+    }
+    for (let i = 0; i < 24; i++) { const x = Math.floor(r() * 240), y = Math.floor(r() * 470), sz = 4 + Math.floor(r() * 8); ell(g, x, y, sz, sz - 1, '#4e403a'); ell(g, x - 1, y - 1, sz - 2, sz - 3, '#5d4f48'); }   // 바위
+    for (let i = 0; i < 60; i++) px(g, Math.floor(r() * 240), Math.floor(r() * 480), 1, 1, '#ff9100');   // 불씨
+    return c;
+  }
+
+  // 한밤의 네온 도시 (240 x 240 점)
+  function makeNight() {
+    const r = rng(808), [c, g] = canvas(240, 240);
+    px(g, 0, 0, 240, 240, '#0b0b1a');
+    for (const y of [55, 175]) { px(g, 0, y, 240, 12, '#14142a'); for (let x = 2; x < 240; x += 10) px(g, x, y + 6, 5, 1, '#00e5ff'); }
+    for (const x of [70, 170]) { px(g, x, 0, 12, 240, '#14142a'); for (let y = 2; y < 240; y += 10) px(g, x + 6, y, 1, 5, '#ff2bd6'); }
+    const neon = ['#ff2bd6', '#00e5ff', '#ffea00', '#76ff03', '#b388ff'];
+    const blocks = [[0, 0, 68, 53], [84, 0, 84, 53], [184, 0, 56, 53], [0, 69, 68, 104], [84, 69, 84, 104], [184, 69, 56, 104], [0, 189, 68, 51], [84, 189, 84, 51], [184, 189, 56, 51]];
+    for (const [bx, by, bw, bh] of blocks) {
+      let y = by + 2;
+      while (y < by + bh - 8) {
+        let x = bx + 2;
+        const h = Math.min(10 + Math.floor(r() * 14), by + bh - 2 - y);
+        while (x < bx + bw - 6) {
+          const w = Math.min(8 + Math.floor(r() * 14), bx + bw - 2 - x);
+          const col = neon[Math.floor(r() * neon.length)];
+          px(g, x, y, w, h, K); px(g, x + 1, y + 1, w - 2, h - 2, '#1c1c34');
+          px(g, x + 1, y + 1, w - 2, 1, col);                                     // 지붕 네온 줄
+          for (let i = 0; i < (w * h) / 26; i++) if (r() < 0.55) px(g, x + 2 + Math.floor(r() * (w - 4)), y + 3 + Math.floor(r() * (h - 5)), 1, 1, r() < 0.7 ? '#fff59d' : col);
+          x += w + 2;
+        }
+        y += h + 2;
+      }
+    }
+    return c;
+  }
+
+  // 번개 폭풍 (240 x 480 점): 짙은 먹구름
+  function makeStormBg() {
+    const r = rng(909), [c, g] = canvas(240, 480);
+    px(g, 0, 0, 240, 480, '#23263a');
+    for (let i = 0; i < 70; i++) {
+      const x = Math.floor(r() * 240), y = 20 + Math.floor(r() * 440), rx = 14 + Math.floor(r() * 28), ry = 6 + Math.floor(r() * 10);
+      ell(g, x, y + 3, rx, ry, '#1a1c2b'); ell(g, x, y, rx, ry, r() < 0.5 ? '#3a3f5a' : '#33374f'); ell(g, x - 3, y - 2, Math.floor(rx * 0.6), Math.floor(ry * 0.5), '#4a5070');
+    }
+    for (let i = 0; i < 300; i++) px(g, Math.floor(r() * 240), Math.floor(r() * 476), 1, 3, '#5c6688');   // 빗줄기
+    return c;
+  }
+
+  // 달 기지 (240 x 480 점): 회색 땅 + 구덩이 + 기지
+  function makeMoon() {
+    const r = rng(1010), [c, g] = canvas(240, 480);
+    px(g, 0, 0, 240, 480, '#5a5a66');
+    for (let i = 0; i < 1600; i++) px(g, Math.floor(r() * 240), Math.floor(r() * 480), 1, 1, r() < 0.5 ? '#4f4f5a' : '#686875');
+    for (let i = 0; i < 26; i++) {                                     // 구덩이
+      const x = Math.floor(r() * 240), y = 10 + Math.floor(r() * 460), sz = 4 + Math.floor(r() * 14);
+      ell(g, x, y, sz, Math.round(sz * 0.8), '#7a7a88'); ell(g, x + 1, y + 1, sz - 2, Math.round(sz * 0.8) - 2, '#3e3e48'); ell(g, x + 2, y + 2, Math.max(1, sz - 5), Math.max(1, Math.round(sz * 0.8) - 5), '#4a4a55');
+    }
+    for (const [bx, by] of [[50, 90], [190, 260], [70, 400]]) {        // 기지 돔
+      px(g, bx - 24, by + 6, 48, 4, '#2e2e38');
+      ell(g, bx, by, 16, 10, K); ell(g, bx, by, 15, 9, '#9fa8da'); ell(g, bx - 4, by - 3, 6, 3, '#e8eaf6');
+      for (let x = -12; x <= 12; x += 6) px(g, bx + x, by + 4, 2, 2, '#ff1744');
+    }
+    px(g, 120, 0, 6, 480, '#3a3a44'); for (let y = 0; y < 480; y += 16) px(g, 122, y, 2, 8, '#b388ff');   // 기지 길
+    return c;
+  }
+
   // 빛나는 효과 (가운데가 밝고 바깥은 투명) — 색마다 하나씩 만들어 둠
   const glowCache = {};
   function glow(color) {
@@ -462,6 +643,7 @@ G.SPR = (function () {
       wind: fromRows(FACE.pilot, Object.assign({ a: '#43d17a', c: '#ffeb3b' }, SKIN)),
       yoon: fromRows(FACE.yoon, Object.assign({ a: '#37474f', b: '#212121', y: '#ffd54f', h: '#bdbdbd' }, SKIN)),
       boss: fromRows(FACE.robot, { k: K, d: '#607d8b', r: '#ff1744' }),
+      storm: fromRows(FACE.robot, { k: K, d: '#2a1f3d', r: '#b388ff' }),
     };
     S.clouds = [11, 22, 33].map(makeCloud);
     S.sea = makeSea();
@@ -469,6 +651,7 @@ G.SPR = (function () {
     S.desert = makeDesert();
     S.sky = makeSkyTile();
     S.space = makeSpace();
+    S.ice = makeIce(); S.volcano = makeVolcano(); S.night = makeNight(); S.storm = makeStormBg(); S.moon = makeMoon();
     S.bossCache = {};
   }
 
@@ -481,7 +664,7 @@ G.SPR = (function () {
       const key = def.ai + (angry ? '_angry' : '');
       if (!S.bossCache[key]) {
         const col = angry ? def.color2 : def.color;
-        const make = { ship: makeShip, crawler: makeCrawler, ark: makeArk, core: makeCore }[def.shape] || makeFortress;
+        const make = { ship: makeShip, crawler: makeCrawler, ark: makeArk, core: makeCore, sub: makeSub, drill: makeDrill, stealth: makeStealth, storm: makeStormShip, blackcore: makeBlackCore }[def.shape] || makeFortress;
         const img = make(col, angry);
         S.bossCache[key] = { img, white: white(img) };
       }

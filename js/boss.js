@@ -108,6 +108,105 @@ G.BOSS_AI = {
       if (k % 160 === 80) G.ring(game, b.x, b.y, 12, 2.2, 0);
     },
   },
+
+  // ===================== CHAPTER 2 =====================
+  // STAGE 6: 빙하 잠수모함 프로스트 (바다 위 — 몸에 부딪혀도 괜찮음)
+  sub: {
+    p1(b, game, k) {
+      const W = G.CFG.W;
+      b.x = W / 2 + Math.sin(k * 0.009) * 100;
+      const c = k % 320;
+      if (c < 60 && c % 15 === 0) for (const sx of [-24, 24]) G.eShot(game, b.x + sx, b.y + b.ry - 10, Math.PI / 2, 4);   // 어뢰 (곧게)
+      if (c === 120 || c === 170) G.fan(game, b.x, b.y, G.aim(game, b.x, b.y), 5, 0.2, 2.6);
+      if (c === 240) G.ring(game, b.x, b.y - 30, 14, 1.9, 0);                                                          // 얼음 파편
+    },
+    p2(b, game, k) {
+      const W = G.CFG.W;
+      b.x = W / 2 + Math.sin(k * 0.014) * 120;
+      if (k % 70 === 0) G.ring(game, b.x, b.y, 10, 2, (k / 70) * 0.3);
+      if (k % 70 === 35) for (const sx of [-30, 0, 30]) G.eShot(game, b.x + sx, b.y + b.ry - 10, G.aim(game, b.x + sx, b.y), 3.6);
+    },
+  },
+
+  // STAGE 7: 마그마 드릴 (화산에서 올라오는 땅 보스)
+  drill: {
+    p1(b, game, k) {
+      const W = G.CFG.W;
+      b.x = W / 2 + Math.sin(k * 0.007) * 110;
+      const c = k % 300;
+      if (c % 60 === 0) G.fan(game, b.x, b.y + 50, Math.PI / 2, 7, 0.2, 2.4);                                        // 용암 부채
+      if (c % 60 === 30) for (const sx of [-50, 50]) G.eShot(game, b.x + sx, b.y + 20, G.aim(game, b.x + sx, b.y), 3.4);
+    },
+    p2(b, game, k) {
+      const W = G.CFG.W;
+      b.x = W / 2 + Math.sin(k * 0.011) * 120;
+      if (k % 8 === 0) { b.spin += 0.35; G.eShot(game, b.x, b.y + 30, Math.PI / 2 + Math.sin(b.spin) * 0.9, 2.6); }   // 좌우로 흔드는 불줄기
+      if (k % 120 === 60) G.ring(game, b.x, b.y, 12, 2, 0);
+    },
+  },
+
+  // STAGE 8: 스텔스 폭격기 나이트윙 (가끔 투명해짐 — 투명할 땐 안 쏨)
+  stealth: {
+    p1(b, game, k) {
+      const W = G.CFG.W;
+      b.x = W / 2 + Math.sin(k * 0.013) * 130;
+      const c = k % 360;
+      b.cloak = c >= 300;                                                                                              // 투명 (그림만 흐려짐)
+      if (c < 150 && c % 25 === 0) for (const sx of [-70, -35, 35, 70]) G.eShot(game, b.x + sx, b.y + 10, Math.PI / 2, 2.8);   // 폭탄 비
+      if (c >= 180 && c < 280 && c % 40 === 0) G.fan(game, b.x, b.y + 20, G.aim(game, b.x, b.y), 5, 0.16, 3.2);
+    },
+    p2(b, game, k) {
+      const W = G.CFG.W;
+      b.x = W / 2 + Math.sin(k * 0.018) * 140;
+      b.y = 150 + Math.sin(k * 0.03) * 20;
+      b.cloak = k % 300 >= 250;
+      if (b.cloak) return;
+      if (k % 12 === 0) { b.spin += 0.3; for (const sx of [-60, 60]) G.eShot(game, b.x + sx, b.y, Math.PI / 2 + Math.sin(b.spin) * 0.6, 2.6); }
+      if (k % 100 === 50) G.fan(game, b.x, b.y + 20, G.aim(game, b.x, b.y), 3, 0.14, 3.8);
+    },
+  },
+
+  // STAGE 9: 폭풍 비행선 볼트 (번개 줄 공격 — 틈으로 피하기)
+  storm: {
+    p1(b, game, k) {
+      const W = G.CFG.W;
+      b.x = W / 2 + Math.sin(k * 0.01) * 120;
+      const c = k % 340;
+      if (c < 120 && c % 40 === 0) {                                                                                   // 번개 커튼 (틈 2칸)
+        const gap = Math.floor(G.U.rand(1, 6));
+        for (let i = 0; i < 9; i++) if (i !== gap && i !== gap + 1) G.eShot(game, 20 + i * 55, b.y + 20, Math.PI / 2, 2.6);
+      }
+      if (c >= 160 && c % 50 === 10) G.ring(game, b.x, b.y, 10, 2.1, c * 0.07);
+    },
+    p2(b, game, k) {
+      const W = G.CFG.W;
+      b.x = W / 2 + Math.sin(k * 0.016) * 140;
+      b.y = 150 + Math.sin(k * 0.025) * 20;
+      if (k % 90 === 0) for (let i = 0; i < 3; i++) G.ring(game, b.x, b.y, 7, 1.8 + i * 0.35, (k / 90) * 0.25);
+      if (k % 90 === 45) G.fan(game, b.x, b.y + 30, G.aim(game, b.x, b.y), 5, 0.14, 3.6);
+    },
+  },
+
+  // STAGE 10 (최종): 블랙 코어 (아이언 코어의 진짜 본체)
+  blackcore: {
+    p1(b, game, k) {
+      const W = G.CFG.W;
+      b.x = W / 2 + Math.sin(k * 0.01) * 100;
+      if (k % 12 === 0) { b.spin += 0.12; for (let i = 0; i < 5; i++) G.eShot(game, b.x, b.y, b.spin + i * Math.PI * 2 / 5, 2.3); }   // 5갈래 회전
+      if (k % 140 === 70) G.fan(game, b.x, b.y + 30, G.aim(game, b.x, b.y), 5, 0.15, 3.2);
+    },
+    p2(b, game, k) {
+      const W = G.CFG.W;
+      b.x = W / 2 + Math.sin(k * 0.015) * 130;
+      b.y = 165 + Math.sin(k * 0.02) * 30;
+      if (k % 15 === 0) {
+        b.spin += 0.23;
+        for (let i = 0; i < 3; i++) G.eShot(game, b.x, b.y, b.spin + i * Math.PI * 2 / 3, 2.4);
+        for (let i = 0; i < 2; i++) G.eShot(game, b.x, b.y, -b.spin + i * Math.PI + 0.5, 2.2);
+      }
+      if (k % 160 === 80) G.ring(game, b.x, b.y, 12, 2.2, 0);
+    },
+  },
 };
 
 G.Boss = class {
@@ -124,12 +223,13 @@ G.Boss = class {
     this.pt = 0;                     // 지금 단계 시간
     this.flash = 0;
     this.spin = 0;
+    this.cloak = false;              // 스텔스 보스: 투명해짐 (그림만)
     this.dead = false;
   }
 
   hittable() { return this.phase === 1 || this.phase === 3; }
 
-  setPhase(p) { this.phase = p; this.pt = 0; }
+  setPhase(p) { this.phase = p; this.pt = 0; this.cloak = false; }
 
   update(game) {
     this.t++; this.pt++;
@@ -149,6 +249,7 @@ G.Boss = class {
         G.sfx.play('boom');
       }
       this.x += (W / 2 - this.x) * 0.05;
+      this.cloak = false;
       if (k >= 100) {
         this.rx *= 1.12; this.ry *= 1.12;                       // 조금 커짐
         G.fx.flash(game, 0.8);

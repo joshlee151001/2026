@@ -51,7 +51,7 @@ G.CFG = {
   COIN_SCORE_DIV: 100,    // 게임 끝나면 점수 ÷ 100 만큼 코인
   COIN_MEDAL: 1,          // 메달 1개당 코인
   COIN_BOSS: 100,         // 보스 1마리당 코인
-  PLANE_PRICE: { t1: 0, t2: 1100 },   // 비행기 가격 (planes.js 의 id)
+  PLANE_PRICE: { t1: 0, t2: 1100, t3: 8500 },   // 비행기 가격 (planes.js 의 id)
   UPGRADE_MAX: 5,                             // 강화 최대 레벨
   UPGRADE_COST: [300, 600, 1000, 1500, 2200], // 레벨 1, 2, 3, 4, 5 가격
   UP_ATK: 0.10,           // 공격력 강화 1레벨 = 데미지 +10%
